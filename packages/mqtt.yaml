@@ -5,7 +5,7 @@ mqtt:
     # TODO: Ensure these sensors don't blow out the database.
     - name: 'Mosquitto Connections'
       unique_id: '1cc70a74-7a5a-4bed-892c-2325fa441ec2'
-      state_topic: '$SYS/broker/load/connections/1min'
+      state_topic: '$SYS/broker/clients/connected'
     - name: 'Mosquitto Retained Messages'
       unique_id: '2dd6ab68-6fc4-42e6-991c-1beffa7e9ab1'
       state_topic: '$SYS/broker/retained messages/count'
