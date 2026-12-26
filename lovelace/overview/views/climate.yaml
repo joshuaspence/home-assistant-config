@@ -156,7 +156,7 @@ cards:
             name: 'Toilet'
 
       - type: 'history-graph'
-        title: 'Outside Temperature'
+        title: 'Average Temperature'
         entities:
           - entity: 'sensor.downstairs_temperature'
             name: 'Downstairs'
@@ -167,7 +167,7 @@ cards:
           - entity: 'sensor.upstairs_temperature'
             name: 'Upstairs'
       - type: 'history-graph'
-        title: 'Outside Humidity'
+        title: 'Average Humidity'
         entities:
           - entity: 'sensor.downstairs_humidity'
             name: 'Downstairs'
