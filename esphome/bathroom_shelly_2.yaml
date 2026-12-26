@@ -5,6 +5,10 @@ substitutions:
   device_name: 'Bathroom Shelly 2'
 
 packages:
+  local_toggle: !include
+    file: 'devices/shelly/packages/local_toggle.yaml'
+    vars:
+      id: '1'
   device: !include 'devices/shelly/plus2PM_gen4.yaml'
 
 switch:
