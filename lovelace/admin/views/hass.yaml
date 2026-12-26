@@ -232,16 +232,15 @@ cards:
   - type: 'entities'
     entities:
       - entity: 'sensor.unavailable_devices'
-      - type: 'attribute'
-        entity: 'sensor.unavailable_devices'
-        attribute: 'devices'
-      - type: 'attribute'
-        entity: 'sensor.unavailable_devices'
-        attribute: 'entities'
       - entity: 'sensor.unavailable_entities'
-      - type: 'attribute'
-        entity: 'sensor.unavailable_entities'
-        attribute: 'entities'
+
+  - type: 'markdown'
+    title: 'Unavailable Devices'
+    show_empty: false
+    content: |-
+      {% for device, entities in (state_attr('sensor.unavailable_devices', 'devices') or {}).items() -%}
+      - [{{ device_name(device) }}](/config/devices/device/{{ device }}) ({{ entities | count }} {{ (entities | count == 1) | iif('entity', 'entities') }})
+      {% endfor %}
 
   - type: 'custom:auto-entities'
     card:

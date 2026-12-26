@@ -4,8 +4,9 @@ icon: 'mdi:network'
 path: 'network'
 cards:
   - type: 'grid'
-    title: 'Network'
-    columns: 3
+    title: 'Speedtest'
+    columns: 1
+    square: false
     cards:
       - type: 'sensor'
         entity: 'sensor.speedtest_download'
@@ -20,17 +21,14 @@ cards:
         name: 'Ping'
         graph: 'line'
 
-  - type: 'entity'
-    entity: 'sensor.dnsip_ipv4'
-    name: 'IPv4'
-  - type: 'entity'
-    entity: 'sensor.dnsip_ipv6'
-    name: 'IPv6'
-
   - type: 'entities'
-    title: 'UniFi'
-    icon: 'mdi:router-network'
-    entities: []
+    title: 'Public IP'
+    icon: 'mdi:ip-network'
+    entities:
+      - entity: 'sensor.dnsip_ipv4'
+        name: 'IPv4'
+      - entity: 'sensor.dnsip_ipv6'
+        name: 'IPv6'
 
   - type: 'entities'
     title: 'Netgear LTE'
