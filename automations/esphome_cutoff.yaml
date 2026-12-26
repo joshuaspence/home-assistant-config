@@ -1,0 +1,22 @@
+---
+id: '7ecceb68-1259-4de3-a641-d469cdb24bb4'
+alias: 'ESPHome Cutoff'
+triggers:
+  trigger: 'event'
+  event_type: 'esphome.cutoff'
+actions:
+  # `script.mobile_app_notify` can only notify one phone at a time.
+  parallel:
+    - action: 'script.mobile_app_notify'
+      data:
+        target: 'josh_phone'
+        <<: &notification
+          title: '{{ trigger.event.data.device_name }}'
+          message: '{{ trigger.event.data.message }}'
+    - action: 'script.mobile_app_notify'
+      data:
+        target: 'lily_phone'
+        <<: *notification
+mode: 'queued'
+trace:
+  stored_traces: 20
