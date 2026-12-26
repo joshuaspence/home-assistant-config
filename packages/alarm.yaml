@@ -19,7 +19,10 @@ automation:
           data:
             message: 'The alarm has been triggered!'
         - action: 'light.turn_on'
-          entity_id: 'all'
+          target:
+            # All lights except the heat lamp.
+            entity_id: >-
+              {{ states.light | map(attribute='entity_id') | reject('eq', 'light.bathroom_heat') | list }}
 
     trace:
       stored_traces: 20
