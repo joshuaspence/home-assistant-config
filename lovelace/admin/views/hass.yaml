@@ -268,7 +268,15 @@ cards:
       include:
         - state: 'unknown'
       exclude:
+        # These are unknown until they are used for the first time.
         - domain: 'button'
+        - domain: 'conversation'
+        - domain: 'event'
+        - domain: 'notify'
+        - domain: 'scene'
+        - domain: 'stt'
+        - domain: 'tts'
+        - integration: 'backup'
         - entity_id: 'binary_sensor.*_phone_high_accuracy_mode'
         - entity_id: 'binary_sensor.*_water_leak_sensor_battery_low'
         - entity_id: 'device_tracker.josh_watch'
@@ -303,6 +311,7 @@ cards:
       template: >-
         {%
           set excluded_integrations = [
+            'backup',
             'bureau_of_meteorology',
             'cert_expiry',
             'cloud',
@@ -318,7 +327,6 @@ cards:
             'sql',
             'sun',
             'systemmonitor',
-            'updater',
             'uptime',
             'version',
           ]
@@ -358,13 +366,17 @@ cards:
 
         - domain: 'alarm_control_panel'
         - domain: 'automation'
+        - domain: 'conversation'
         - domain: 'device_tracker'
         - domain: 'group'
         - domain: 'persistent_notification'
         - domain: 'person'
         - domain: 'scene'
         - domain: 'script'
+        - domain: 'stt'
         - domain: 'sun'
+        - domain: 'todo'
+        - domain: 'tts'
         - domain: 'vacuum'
         - domain: 'weather'
         - domain: 'zone'
@@ -402,7 +414,7 @@ cards:
       - entity: 'update.hassos'
 
   - type: 'entities'
-    title: 'Snapshots'
+    title: 'Backups'
     icon: 'mdi:backup-restore'
     entities:
       - entity: 'binary_sensor.backups_stale'
