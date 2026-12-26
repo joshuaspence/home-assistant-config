@@ -21,7 +21,7 @@ automation:
             data:
               target: 'josh_phone'
               title: 'SMS Message Received'
-              subtitle: '{{ trigger.event.data.from }}'
+              subtitle: 'From {{ trigger.event.data.from }}'
               message: '{{ trigger.event.data.message }}'
               actions:
                 - action: 'URI'
