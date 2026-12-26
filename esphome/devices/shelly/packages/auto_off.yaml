@@ -1,0 +1,14 @@
+---
+switch:
+  - id: !extend 'switch${id}'
+    on_turn_on:
+      script.execute: 'auto_off${id}'
+    on_turn_off:
+      script.stop: 'auto_off${id}'
+
+script:
+  - id: 'auto_off${id}'
+    mode: 'restart'
+    then:
+      - delay: '${delay}'
+      - switch.turn_off: 'switch${id}'

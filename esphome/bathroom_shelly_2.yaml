@@ -6,6 +6,11 @@ substitutions:
 
 packages:
   device: !include 'devices/shelly/plus2PM_gen4.yaml'
+  auto_off: !include
+    file: 'devices/shelly/packages/auto_off.yaml'
+    vars:
+      id: '1'
+      delay: '45min'
 
 switch:
   - id: !extend 'switch1'
