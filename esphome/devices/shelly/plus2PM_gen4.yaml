@@ -16,6 +16,8 @@ packages:
   ade7953: !include
     file: 'packages/ade7953.yaml'
     vars:
+      power_scale_a: '3.68'
+      power_scale_b: '3.72'
       irq_pin: 'GPIO19'
   i2c: !include
     file: 'packages/i2c.yaml'
