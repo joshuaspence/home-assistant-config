@@ -15,9 +15,17 @@ cloud:
       exclude_entities:
         # Light groups
         - 'light.attic'
+        - 'light.bathroom'
         - 'light.hallway'
         - 'light.kitchen'
         - 'light.living_room'
+        - 'light.living_room_east'
+        - 'light.living_room_north'
+        - 'light.living_room_south'
+        - 'light.living_room_west'
         - 'light.office'
         - 'light.outside_wall'
+
+        # Heat lamp
+        - 'light.bathroom_heat'
     entity_config: {}
