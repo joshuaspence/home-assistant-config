@@ -9,4 +9,4 @@ packages:
 
 switch:
   - id: !extend 'switch1'
-    restore_mode: 'RESTORE_DEFAULT_OFF'
+    initial_state: false
