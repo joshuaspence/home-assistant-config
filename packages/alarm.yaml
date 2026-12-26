@@ -11,16 +11,40 @@ automation:
       trigger: 'state'
       entity_id: 'alarm_control_panel.alarm'
       to: 'triggered'
+    variables:
+      # Lights that are off, or were off before a previous alarm turned them on.
+      lights: >-
+        {% set previous = state_attr('group.alarm_lights', 'entity_id') if this.attributes.current else none %}
+        {{
+          (states.light | selectattr('state', 'eq', 'off') | map(attribute='entity_id') | list + (previous or []) | list) |
+          unique | list
+        }}
 
     # TODO: Add siren (see https://github.com/stanvx/Home-Assistant-Configuration/blob/master/packages/alarm_system.yaml#L52).
     actions:
       parallel:
+        # Turn the lights off again 5 minutes after the alarm has been disarmed, unless that takes
+        # longer than 30 minutes.
+        - sequence:
+            - action: 'group.set'
+              data:
+                object_id: 'alarm_lights'
+                entities: '{{ lights }}'
+            - wait_template: '{{ is_state("alarm_control_panel.alarm", "disarmed") }}'
+              timeout: 1800
+              continue_on_timeout: false
+            - delay: 300
+            - action: 'light.turn_off'
+              target:
+                entity_id: 'group.alarm_lights'
         - action: 'notify.notify'
           data:
             message: 'The alarm has been triggered!'
         - action: 'light.turn_on'
           entity_id: 'all'
 
+    # A second alarm has to be reported as well.
+    mode: 'restart'
     trace:
       stored_traces: 20
 
