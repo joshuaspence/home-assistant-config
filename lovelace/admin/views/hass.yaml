@@ -310,6 +310,7 @@ cards:
             'dnsip',
             'hacs',
             'hassio',
+            'marketplace',
             'mobile_app',
             'mold_indicator',
             'netgear_lte',
