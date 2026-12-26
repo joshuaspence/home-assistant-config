@@ -11,6 +11,12 @@ esphome:
   name_add_mac_suffix: false
   friendly_name: '${friendly_name}'
 
+# TODO: Remove this once the package no longer uses `rgb_order`.
+light:
+  - id: !extend 'leds_internal'
+    rgb_order: !remove
+    channel_colors: 'GRB'
+
 api:
   encryption:
     key: !secret 'api.encryption.key'
