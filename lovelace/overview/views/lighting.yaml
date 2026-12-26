@@ -2,17 +2,48 @@
 title: 'Lights'
 icon: 'mdi:flashlight'
 path: 'lights'
+badges:
+  - type: 'entity'
+    entity: 'lock.all'
+    name: 'Locks'
+    show_name: true
+    tap_action: &open_security
+      action: 'navigate'
+      navigation_path: '/lovelace/security'
+  - type: 'entity'
+    entity: 'binary_sensor.external_doors'
+    name: 'External Doors'
+    show_name: true
+    tap_action: *open_security
+    visibility:
+      - condition: 'state'
+        entity: 'binary_sensor.external_doors'
+        state_not: 'off'
+  - type: 'entity'
+    entity: 'binary_sensor.all_windows'
+    name: 'Windows'
+    show_name: true
+    tap_action: *open_security
+    visibility:
+      - condition: 'state'
+        entity: 'binary_sensor.all_windows'
+        state_not: 'off'
+  - type: 'entity'
+    entity: 'climate.aircon'
+    name: 'Aircon'
+    show_name: true
+    tap_action:
+      action: 'navigate'
+      navigation_path: '/lovelace/climate'
+    visibility:
+      - condition: 'state'
+        entity: 'climate.aircon'
+        state_not: 'off'
 cards:
-  - type: 'custom:auto-entities'
-    card:
-      type: 'entities'
-      title: 'Scenes'
-      icon: 'mdi:palette'
-    filter:
-      include:
-        - domain: 'scene'
-    sort:
-      method: 'name'
+  - type: 'tile'
+    entity: 'scene.bed_time'
+    tap_action:
+      action: 'toggle'
 
   - type: 'entities'
     title: 'Downstairs'
@@ -119,6 +150,17 @@ cards:
           - 'light.attic_2'
           - 'light.attic_3'
       - 'light.basement'
+
+  - type: 'custom:auto-entities'
+    card:
+      type: 'entities'
+      title: 'Scenes'
+      icon: 'mdi:palette'
+    filter:
+      include:
+        - domain: 'scene'
+    sort:
+      method: 'name'
 
   - type: 'entities'
     title: 'Automations'
