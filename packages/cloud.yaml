@@ -17,7 +17,10 @@ cloud:
         - 'light.attic'
         - 'light.hallway'
         - 'light.kitchen'
+        - 'light.kitchen_spotlights'
         - 'light.living_room'
         - 'light.office'
+        - 'light.outside_east'
+        - 'light.outside_north'
         - 'light.outside_wall'
     entity_config: {}
