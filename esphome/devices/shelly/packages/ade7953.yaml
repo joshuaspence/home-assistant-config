@@ -2,6 +2,10 @@
 defaults:
   max_power: '2000.0'
 
+  # The output that each channel measures.
+  output_a: '2'
+  output_b: '1'
+
 sensor:
   - platform: 'ade7953_i2c'
     irq_pin: '${irq_pin}'
@@ -9,13 +13,13 @@ sensor:
       name: 'Voltage'
       internal: true
     current_a:
-      name: 'Output 2 Current'
+      name: 'Output ${output_a} Current'
       internal: true
     current_b:
-      name: 'Output 1 Current'
+      name: 'Output ${output_b} Current'
       internal: true
     active_power_a:
-      name: 'Output 2 Power'
+      name: 'Output ${output_a} Power'
       filters:
         lambda: 'return abs(x);'
 
@@ -24,16 +28,16 @@ sensor:
           condition:
             and:
               - lambda: 'return x >= ${max_power};'
-              - switch.is_on: 'switch2'
+              - switch.is_on: 'switch${output_a}'
           then:
-            - switch.turn_off: 'switch2'
+            - switch.turn_off: 'switch${output_a}'
             - homeassistant.event:
                 event: 'esphome.cutoff'
                 data:
                   device_name: '${device_name}'
-                  message: 'Output 2 turned off because its power reached ${max_power} W.'
+                  message: 'Output ${output_a} turned off because its power reached ${max_power} W.'
     active_power_b:
-      name: 'Output 1 Power'
+      name: 'Output ${output_b} Power'
       filters:
         lambda: 'return abs(x);'
 
@@ -42,12 +46,12 @@ sensor:
           condition:
             and:
               - lambda: 'return x >= ${max_power};'
-              - switch.is_on: 'switch1'
+              - switch.is_on: 'switch${output_b}'
           then:
-            - switch.turn_off: 'switch1'
+            - switch.turn_off: 'switch${output_b}'
             - homeassistant.event:
                 event: 'esphome.cutoff'
                 data:
                   device_name: '${device_name}'
-                  message: 'Output 1 turned off because its power reached ${max_power} W.'
+                  message: 'Output ${output_b} turned off because its power reached ${max_power} W.'
     update_interval: '30s'
