@@ -1,6 +1,8 @@
 ---
 id: 'a7e693d8-45df-4f2a-85e4-b0fa7cf6a682'
 alias: 'Water Leak'
+
+# There is no `from`, so that a leak which starts while Home Assistant is restarting is reported as well.
 triggers:
   trigger: 'state'
   entity_id:
@@ -9,16 +11,25 @@ triggers:
     - 'binary_sensor.kitchen_sink_water_leak'
     - 'binary_sensor.spa_bath_water_leak'
     - 'binary_sensor.toilet_sink_water_leak'
-  from: 'off'
   to: 'on'
 actions:
-  action: 'script.mobile_app_notify'
-  data:
-    target: 'josh_phone'
-    title: 'Water Leak'
-    subtitle: '{{ area_name(trigger.entity_id) }}'
-    message: 'Water leak detected by {{ trigger.to_state.attributes.friendly_name }} sensor.'
-    tag: 'water-leak'
-    url: 'entityId:{{ trigger.entity_id }}'
+  # One call per phone, so that a problem with one phone can't stop the other one
+  # from being notified.
+  parallel:
+    - action: 'script.mobile_app_notify'
+      data:
+        target: 'josh_phone'
+        <<: &water_leak_notification
+          title: 'Water Leak'
+          subtitle: '{{ area_name(trigger.entity_id) }}'
+          message: 'Water leak detected by {{ trigger.to_state.attributes.friendly_name }} sensor.'
+          critical: true
+          tag: '{{ trigger.entity_id }}'
+          url: 'entityId:{{ trigger.entity_id }}'
+    - action: 'script.mobile_app_notify'
+      data:
+        target: 'lily_phone'
+        <<: *water_leak_notification
+mode: 'parallel'
 trace:
   stored_traces: 20
