@@ -7,8 +7,20 @@ triggers:
   from: 'home'
   to: 'not_home'
 actions:
+  # Guests and somebody who came home with an empty phone battery don't count as `home`, so wait
+  # until nobody has moved inside for 15 minutes.
+  - wait_template: >-
+      {{
+        is_state('group.family', 'home') or (
+          not is_state('binary_sensor.internal_occupancy', 'on') and
+          now() - states.binary_sensor.internal_occupancy.last_changed > timedelta(minutes=15)
+        )
+      }}
+  - condition: 'state'
+    entity_id: 'group.family'
+    state: 'not_home'
   - action: 'light.turn_off'
     entity_id: 'all'
   - action: 'climate.turn_off'
     entity_id: 'climate.aircon'
-mode: 'single'
+mode: 'restart'
