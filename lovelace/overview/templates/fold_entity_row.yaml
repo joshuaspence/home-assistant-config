@@ -5,6 +5,7 @@ default:
 card:
   type: 'custom:fold-entity-row'
   head:
+    type: 'simple-entity'
     entity: '[[head_entity]]'
     name: '[[head_name]]'
     tap_action:
