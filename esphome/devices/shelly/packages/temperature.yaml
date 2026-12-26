@@ -20,6 +20,9 @@ sensor:
       b_constant: 3350
       reference_temperature: '298.15K'
       reference_resistance: '10kOhm'
+    filters:
+      # On an ESP32 a disconnected thermistor reads as far below zero.
+      - lambda: 'return x < 0 ? NAN : x;'
     accuracy_decimals: 1
 
     # TODO: Move this to a Home Assistant automation.

@@ -1,0 +1,39 @@
+---
+id: 'b4eba49d-ffe4-4ea6-a8af-dbef3ede2424'
+alias: 'ESPHome Sensor Failure'
+triggers:
+  - trigger: 'template'
+    value_template: &failing >-
+      {{
+        integration_entities('esphome') |
+        select('match', 'sensor[.].+_shelly_.*(power|temperature)$') |
+        select('is_state', 'unknown') |
+        list | count > 0
+      }}
+    for: '00:10:00'
+
+  # The template only triggers if it was false before, so it misses a sensor
+  # that's already failing when Home Assistant starts.
+  - trigger: 'homeassistant'
+    event: 'start'
+    id: 'start'
+actions:
+  - if:
+      condition: 'trigger'
+      id: 'start'
+    then:
+      delay: '00:10:00'
+  - condition: 'template'
+    value_template: *failing
+  - action: 'script.mobile_app_notify'
+    data:
+      target: 'josh_phone'
+      title: 'ESPHome Sensor Failure'
+      message: |-
+        {% for entity in integration_entities('esphome') | select('match', 'sensor[.].+_shelly_.*(power|temperature)$') | select('is_state', 'unknown') -%}
+        - {{ state_attr(entity, 'friendly_name') }}
+        {% endfor %}
+      tag: 'esphome-sensor-failure'
+mode: 'single'
+trace:
+  stored_traces: 10
