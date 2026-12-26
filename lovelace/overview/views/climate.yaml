@@ -81,6 +81,7 @@ cards:
     cards:
       - type: 'weather-forecast'
         entity: 'weather.home'
+        forecast_type: 'daily'
       - type: 'entities'
         entities:
           - entity: 'sensor.inside_temperature'
