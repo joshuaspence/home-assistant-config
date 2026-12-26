@@ -14,7 +14,7 @@ template:
           {{
             states |
             selectattr('state', 'eq', 'unavailable') |
-            rejectattr('domain', 'eq', 'group') |
+            rejectattr('domain', 'in', ['group', 'update']) |
             rejectattr('entity_id', 'in', integration_entities('group')) |
             rejectattr('entity_id', 'in', state_attr('group.ignored_entities', 'entity_id')) |
             list | count
@@ -26,7 +26,7 @@ template:
             {{
               states |
               selectattr('state', 'eq', 'unavailable') |
-              rejectattr('domain', 'eq', 'group') |
+              rejectattr('domain', 'in', ['group', 'update']) |
               rejectattr('entity_id', 'in', integration_entities('group')) |
               rejectattr('entity_id', 'in', state_attr('group.ignored_entities', 'entity_id')) |
               map(attribute='entity_id') | list

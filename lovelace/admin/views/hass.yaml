@@ -401,6 +401,20 @@ cards:
         name: 'Latest Version'
       - entity: 'update.hassos'
 
+  # The firmware entities of ESPHome devices are disabled by default.
+  - type: 'custom:auto-entities'
+    show_empty: false
+    card:
+      type: 'entities'
+      title: 'Firmware Updates'
+      show_header_toggle: false
+    filter:
+      include:
+        - entity_id: 'update.*_firmware'
+          state: 'on'
+    sort:
+      method: 'name'
+
   - type: 'entities'
     title: 'Snapshots'
     icon: 'mdi:backup-restore'
