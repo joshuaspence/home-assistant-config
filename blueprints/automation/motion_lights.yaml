@@ -57,9 +57,17 @@ triggers:
   to: 'on'
 
 conditions:
-  - condition: 'numeric_state'
-    entity_id: !input 'illuminance_sensor'
-    below: !input 'illuminance_threshold'
+  - or:
+      - condition: 'numeric_state'
+        entity_id: !input 'illuminance_sensor'
+        below: !input 'illuminance_threshold'
+
+      # Don't leave anyone in the dark because the illuminance sensor is broken.
+      - condition: 'state'
+        entity_id: !input 'illuminance_sensor'
+        state:
+          - 'unavailable'
+          - 'unknown'
 
   # If the target lights are already on then they must've been turned on manually.
   #
