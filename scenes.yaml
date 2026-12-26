@@ -56,6 +56,7 @@
       brightness: 25
       state: 'on'
     light.kitchen: 'off'
+    light.kitchen_cupboards: 'off'
     light.laundry: 'off'
     light.living_room: 'off'
     light.office: 'off'
