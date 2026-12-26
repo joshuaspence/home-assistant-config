@@ -311,7 +311,6 @@ cards:
             'hacs',
             'hassio',
             'mobile_app',
-            'mold_indicator',
             'netgear_lte',
             'rpi_power',
             'speedtestdotnet',
