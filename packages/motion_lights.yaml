@@ -18,6 +18,9 @@ automation:
       input:
         trigger_sensor: 'binary_sensor.bathroom_occupancy'
         light_target: 'light.bathroom_mirror'
+        light_data: &night_brightness
+          # The bulbs remember their brightness, so it has to be set during the day as well.
+          brightness_pct: '{{ iif(is_state("binary_sensor.night", "on"), 10, 100) }}'
         illuminance_sensor: 'sensor.bathroom_illuminance'
 
   - id: '6154f2b2-f20f-420d-a79d-23aeabab6044'
@@ -27,6 +30,7 @@ automation:
       input:
         trigger_sensor: 'binary_sensor.dining_room_occupancy'
         light_target: 'light.dining_room'
+        light_data: *night_brightness
         illuminance_sensor: 'sensor.dining_room_illuminance'
 
   - id: '9e317638-af70-49b9-b9dc-47613feafe95'
@@ -65,6 +69,7 @@ automation:
       input:
         trigger_sensor: 'binary_sensor.kitchen_occupancy'
         light_target: 'light.kitchen_main'
+        light_data: *night_brightness
         illuminance_sensor: 'sensor.kitchen_north_illuminance'
 
   - id: 'e02baf5c-8f91-4676-9168-4b5a2b4b7491'
@@ -74,6 +79,7 @@ automation:
       input:
         trigger_sensor: 'binary_sensor.laundry_occupancy'
         light_target: 'light.laundry'
+        light_data: *night_brightness
         illuminance_sensor: 'sensor.laundry_illuminance'
 
   - id: '8a402213-9f7f-4ff7-8538-b974982ba414'

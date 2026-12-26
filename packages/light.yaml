@@ -119,3 +119,16 @@ light:
       - 'light.outside_nnw'
       - 'light.outside_sse'
       - 'light.outside_ssw'
+
+template:
+  - binary_sensor:
+      # From `scene.bed_time` until 6 AM.
+      - name: 'Night'
+        unique_id: '0d0a2b5e-4f0c-4a51-9a1c-3c1f7a0c6e42'
+        icon: 'mdi:weather-night'
+        state: >-
+          {% set bed_time = as_datetime(states('scene.bed_time'), none) %}
+          {{
+            bed_time is not none and
+            now() < (as_local(bed_time) + timedelta(hours=12)).replace(hour=6, minute=0, second=0)
+          }}

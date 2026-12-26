@@ -26,6 +26,12 @@ blueprint:
         entity:
           domain: 'light'
           multiple: true
+    light_data:
+      name: 'Light Data'
+      description: 'Data for `light.turn_on`, for example the brightness.'
+      default: {}
+      selector:
+        object: null
 
     illuminance_sensor:
       name: 'Illuminance Sensor'
@@ -72,6 +78,7 @@ conditions:
 actions:
   - action: 'light.turn_on'
     entity_id: !input 'light_target'
+    data: !input 'light_data'
   - wait_for_trigger:
       - trigger: 'state'
         entity_id: !input 'trigger_sensor'
