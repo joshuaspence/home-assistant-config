@@ -40,3 +40,6 @@ automation:
             action: 'netgear_lte.delete_sms'
             data:
               sms_id: '{{ trigger.event.data.action_2_uri }}'
+
+    # Several messages can arrive at the same time.
+    mode: 'queued'
