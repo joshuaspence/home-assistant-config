@@ -51,7 +51,10 @@ cards:
     entities:
       - entity: 'sensor.homeassistant_certificate_expiry'
         name: 'homeassistant.spence.network'
+        time_format: 'date'
       - entity: 'sensor.unifi_protect_certificate_expiry'
         name: 'protect.spence.network'
+        time_format: 'date'
       - entity: 'sensor.unifi_network_certificate_expiry'
         name: 'unifi.spence.network'
+        time_format: 'date'
