@@ -95,6 +95,14 @@ script:
         advanced: true
         selector:
           text: null
+      critical:
+        name: 'Critical'
+        description: >-
+          Deliver the notification immediately and play it as an alarm, even if the
+          phone is on silent.
+        advanced: true
+        selector:
+          boolean: null
       group:
         name: 'Group'
         description: 'Combine notifications together visually.'
@@ -158,12 +166,13 @@ script:
       metadata:
         actions: '{{ actions | default(None) }}'
         alert_once: '{{ alert_once | default(None) }}'
-        channel: '{{ channel | default(None) }}'
+        channel: '{{ channel | default(critical | default(false) | iif("alarm_stream", None)) }}'
         clickAction: '{{ url | default(None) }}'
         group: '{{ group | default(None) }}'
         image: '{{ attachment | default(None) }}'
         notification_icon: '{{ icon | default(None)}}'
         persistent: '{{ persistent | default(None) }}'
+        priority: '{{ critical | default(false) | iif("high", None) }}'
         sticky: '{{ sticky | default(None) }}'
         subject: '{{ subtitle | default(None) }}'
         tag: '{{ tag | default(None) }}'
