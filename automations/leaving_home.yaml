@@ -9,6 +9,10 @@ triggers:
 actions:
   - action: 'light.turn_off'
     entity_id: 'all'
+  - action: 'fan.turn_off'
+    entity_id:
+      - 'fan.bathroom'
+      - 'fan.toilet'
   - action: 'climate.turn_off'
     entity_id: 'climate.aircon'
 mode: 'single'
