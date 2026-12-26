@@ -1,0 +1,33 @@
+---
+id: 'ab90b83b-2f17-4f1c-a01c-5d00591fd906'
+alias: 'Maintenance Alerts'
+description: 'Say so when backups stop or a disk in the camera recorder fails.'
+triggers:
+  - trigger: 'state'
+    entity_id: 'binary_sensor.backups_stale'
+    to: 'on'
+    for: '01:00:00'
+    variables:
+      message: 'Home Assistant has trouble making backups. Open Google Drive Backup to see why.'
+  - trigger: 'state'
+    entity_id: 'binary_sensor.google_drive_backup_addon_running'
+    to: 'off'
+    for: '01:00:00'
+    variables:
+      message: 'Google Drive Backup is not running, so no new backups are made.'
+  - trigger: 'state'
+    entity_id:
+      - 'binary_sensor.unvr_hdd_1'
+      - 'binary_sensor.unvr_hdd_2'
+    to: 'on'
+    for: '00:05:00'
+    variables:
+      message: 'The camera recorder reports a problem with {{ trigger.to_state.name }}. New recordings may be lost.'
+actions:
+  action: 'script.mobile_app_notify'
+  data:
+    target: 'josh_phone'
+    title: 'Maintenance'
+    message: '{{ message }}'
+    tag: 'maintenance-{{ trigger.entity_id | slugify }}'
+mode: 'queued'
