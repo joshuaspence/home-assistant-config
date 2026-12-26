@@ -1,5 +1,6 @@
 ---
-debug: {}
+debug:
+  update_interval: '5min'
 
 sensor:
   - platform: 'debug'
@@ -13,6 +14,7 @@ sensor:
       name: 'Loop Time'
   - platform: 'uptime'
     name: 'Uptime'
+    update_interval: '5min'
 
 text_sensor:
   - platform: 'debug'

@@ -12,4 +12,4 @@ wifi:
 sensor:
   - platform: 'wifi_signal'
     name: 'WiFi Signal'
-    update_interval: '60s'
+    update_interval: '5min'
