@@ -6,6 +6,7 @@
 /home-assistant.log
 /home-assistant.log.*
 /html5_push_registrations.conf
+/image/
 /.storage/
 /tts/
 
