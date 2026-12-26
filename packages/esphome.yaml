@@ -7,9 +7,16 @@ automation:
       input:
         device: 'basement_shelly'
         button1_click:
-          action: 'light.toggle'
-          data:
-            entity_id: 'light.basement'
+          # Don't turn the light off again when the door sensor has only just turned it on.
+          - condition: 'template'
+            value_template: >-
+              {{
+                is_state('light.basement', 'off') or
+                as_timestamp(now()) - as_timestamp(state_attr('automation.basement_door_lights', 'last_triggered'), 0) > 3
+              }}
+          - action: 'light.toggle'
+            data:
+              entity_id: 'light.basement'
 
   - id: '7ce09039-e2aa-4824-8e2d-f51fad2a6f68'
     alias: 'bathroom_shelly_1 Buttons'
@@ -59,9 +66,16 @@ automation:
       input:
         device: 'dining_room_shelly'
         button1_click:
-          action: 'light.toggle'
-          data:
-            entity_id: 'light.dining_room'
+          # Don't turn the light off again when the motion sensor has only just turned it on.
+          - condition: 'template'
+            value_template: >-
+              {{
+                is_state('light.dining_room', 'off') or
+                as_timestamp(now()) - as_timestamp(state_attr('automation.dining_room_motion_lights', 'last_triggered'), 0) > 3
+              }}
+          - action: 'light.toggle'
+            data:
+              entity_id: 'light.dining_room'
 
   - id: 'c516f224-4e1d-4e4f-a78e-5fdcf89f2d1f'
     alias: 'hallway_east_shelly Buttons'
@@ -114,9 +128,16 @@ automation:
       input:
         device: 'kitchen_shelly'
         button1_click:
-          action: 'light.toggle'
-          data:
-            entity_id: 'light.kitchen_main'
+          # Don't turn the light off again when the motion sensor has only just turned it on.
+          - condition: 'template'
+            value_template: >-
+              {{
+                is_state('light.kitchen_main', 'off') or
+                as_timestamp(now()) - as_timestamp(state_attr('automation.kitchen_motion_lights', 'last_triggered'), 0) > 3
+              }}
+          - action: 'light.toggle'
+            data:
+              entity_id: 'light.kitchen_main'
 
   - id: '19583dc9-8c4a-4090-baaf-9a492f572d1a'
     alias: 'laundry_shelly Buttons'
@@ -125,9 +146,16 @@ automation:
       input:
         device: 'laundry_shelly'
         button1_click:
-          action: 'light.toggle'
-          data:
-            entity_id: 'light.laundry'
+          # Don't turn the light off again when the motion sensor has only just turned it on.
+          - condition: 'template'
+            value_template: >-
+              {{
+                is_state('light.laundry', 'off') or
+                as_timestamp(now()) - as_timestamp(state_attr('automation.laundry_motion_lights', 'last_triggered'), 0) > 3
+              }}
+          - action: 'light.toggle'
+            data:
+              entity_id: 'light.laundry'
         button2_click:
           action: 'light.toggle'
           data:
@@ -189,9 +217,16 @@ automation:
       input:
         device: 'office_shelly'
         button1_click:
-          action: 'light.toggle'
-          data:
-            entity_id: 'light.office'
+          # Don't turn the light off again when the door sensor has only just turned it on.
+          - condition: 'template'
+            value_template: >-
+              {{
+                is_state('light.office', 'off') or
+                as_timestamp(now()) - as_timestamp(state_attr('automation.office_door_lights', 'last_triggered'), 0) > 3
+              }}
+          - action: 'light.toggle'
+            data:
+              entity_id: 'light.office'
 
   - id: '048e933b-c33d-43cb-8907-fc9cda9fc39a'
     alias: 'toilet_shelly Buttons'
@@ -200,9 +235,16 @@ automation:
       input:
         device: 'toilet_shelly'
         button1_click:
-          action: 'light.toggle'
-          data:
-            entity_id: 'light.toilet'
+          # Don't turn the light off again when the motion sensor has only just turned it on.
+          - condition: 'template'
+            value_template: >-
+              {{
+                is_state('light.toilet', 'off') or
+                as_timestamp(now()) - as_timestamp(state_attr('automation.toilet_motion_lights', 'last_triggered'), 0) > 3
+              }}
+          - action: 'light.toggle'
+            data:
+              entity_id: 'light.toilet'
         button2_click:
           action: 'fan.toggle'
           data:
