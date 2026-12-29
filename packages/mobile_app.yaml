@@ -13,21 +13,21 @@ template:
   - switch:
       - name: 'Josh''s Phone Do Not Disturb'
         unique_id: '3948a81c-6813-41cf-a7b9-ca676ca43dc5'
-        value_template: '{{ not is_state("sensor.josh_phone_do_not_disturb_sensor", "off") }}'
-        availability_template: '{{ not is_state("sensor.josh_phone_do_not_disturb_sensor", "unavailable") }}'
+        state: '{{ not is_state("sensor.josh_phone_do_not_disturb_sensor", "off") }}'
+        availability: '{{ not is_state("sensor.josh_phone_do_not_disturb_sensor", "unavailable") }}'
         turn_on:
           action: 'script.mobile_app_command'
           data:
-            device: 'josh_phone'
+            target: 'josh_phone'
             command: 'command_dnd'
             data: 'priority_only'
         turn_off:
           action: 'script.mobile_app_command'
           data:
-            device: 'josh_phone'
+            target: 'josh_phone'
             command: 'command_dnd'
             data: 'off'
-        icon_template: '{{ state_attr("sensor.josh_phone_do_not_disturb_sensor", "icon") }}'
+        icon: '{{ state_attr("sensor.josh_phone_do_not_disturb_sensor", "icon") }}'
 
 script:
   mobile_app_notify:
@@ -95,6 +95,14 @@ script:
         advanced: true
         selector:
           text: null
+      critical:
+        name: 'Critical'
+        description: >-
+          Deliver the notification immediately and play it as an alarm, even if the
+          phone is on silent.
+        advanced: true
+        selector:
+          boolean: null
       group:
         name: 'Group'
         description: 'Combine notifications together visually.'
@@ -158,12 +166,13 @@ script:
       metadata:
         actions: '{{ actions | default(None) }}'
         alert_once: '{{ alert_once | default(None) }}'
-        channel: '{{ channel | default(None) }}'
+        channel: '{{ channel | default(critical | default(false) | iif("alarm_stream", None)) }}'
         clickAction: '{{ url | default(None) }}'
         group: '{{ group | default(None) }}'
         image: '{{ attachment | default(None) }}'
         notification_icon: '{{ icon | default(None)}}'
         persistent: '{{ persistent | default(None) }}'
+        priority: '{{ critical | default(false) | iif("high", None) }}'
         sticky: '{{ sticky | default(None) }}'
         subject: '{{ subtitle | default(None) }}'
         tag: '{{ tag | default(None) }}'

@@ -237,6 +237,7 @@
   friendly_name: Bathroom Light
 '0x00158d00091c5b39':
   friendly_name: Attic Upper West Temperature Sensor
+  description: Paired with Hallway West Light
 '0x84fd27fffea15244':
   friendly_name: Dishwasher Smart Plug
 '0x84fd27fffea14a89':

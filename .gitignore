@@ -1,6 +1,7 @@
 # Home Assistant
 /.cache/
 /.cloud/
+/custom_components/
 /.ha_run.lock
 /.HA_VERSION
 /home-assistant.log
@@ -8,6 +9,7 @@
 /html5_push_registrations.conf
 /.storage/
 /tts/
+/www/community/
 
 # Python
 __pycache__/

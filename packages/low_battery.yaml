@@ -1,57 +1,42 @@
 ---
 template:
-  - sensor:
+  # This is checked once per day because the sensors become unavailable for a while whenever Zigbee2MQTT restarts.
+  - triggers:
+      trigger: 'time'
+      at: '10:00:00'
+    variables:
+      entities: >-
+        {% set ns = namespace(entities=[]) %}
+        {%
+          set sensors = states.sensor
+            | selectattr('attributes.device_class', 'eq', 'battery')
+            | rejectattr('entity_id', 'in', integration_entities('mobile_app'))
+        %}
+
+        {% for sensor in sensors %}
+          {% if sensor.state | float(100) < 10 %}
+            {% set ns.entities = ns.entities + [sensor.entity_id] %}
+          {% endif %}
+        {% endfor %}
+
+        {# Smoke detectors report a weak battery with a binary sensor. #}
+        {% set smoke_detectors = integration_entities('nest_protect') | expand
+          | selectattr('domain', 'eq', 'binary_sensor')
+          | selectattr('attributes.device_class', 'eq', 'battery')
+          | selectattr('state', 'eq', 'on')
+          | map(attribute='entity_id')
+          | list
+        %}
+
+        {{ (ns.entities + smoke_detectors) | sort }}
+    sensor:
       - name: 'Low Battery'
         unique_id: '2dbdee74-5c79-4f10-ae67-e6c8aead4d61'
         unit_of_measurement: 'devices'
-        value_template: >-
-          {% set ns = namespace(entities=[], mobile_app_sensors=[]) %}
-          {%
-            set sensors = states.sensor
-              | selectattr('attributes.device_class', 'eq', 'battery')
-              | rejectattr('state', 'in', ['unavailable', 'unknown'])
-              | list
-          %}
-
-          {% for sensor in sensors %}
-            {% if 'mobile_app' in device_attr(sensor.entity_id, 'identifiers') | map(attribute=0) %}
-              {% set ns.mobile_app_sensors = ns.mobile_app_sensors + [sensor.entity_id] %}
-            {% endif %}
-          {% endfor %}
-          {% set sensors = sensors | rejectattr('entity_id', 'in', ns.mobile_app_sensors) %}
-
-          {% for sensor in sensors %}
-            {% if sensor.state | int(-1) < 10 %}
-              {% set ns.entities = ns.entities + [sensor] %}
-            {% endif %}
-          {% endfor %}
-
-          {{ ns.entities | count }}
-        icon_template: '{{ is_state("sensor.low_battery_devices", "0") | iif("mdi:battery", "mdi:battery-alert") }}'
-        attribute_templates:
-          entities: >-
-            {% set ns = namespace(entities=[], mobile_app_sensors=[]) %}
-            {%
-              set sensors = states.sensor
-                | selectattr('attributes.device_class', 'eq', 'battery')
-                | rejectattr('state', 'in', ['unavailable', 'unknown'])
-                | list
-            %}
-
-            {% for sensor in sensors %}
-              {% if 'mobile_app' in device_attr(sensor.entity_id, 'identifiers') | map(attribute=0) %}
-                {% set ns.mobile_app_sensors = ns.mobile_app_sensors + [sensor.entity_id] %}
-              {% endif %}
-            {% endfor %}
-            {% set sensors = sensors | rejectattr('entity_id', 'in', ns.mobile_app_sensors) %}
-
-            {% for sensor in sensors %}
-              {% if sensor.state | int(-1) < 10 %}
-                {% set ns.entities = ns.entities + [sensor] %}
-              {% endif %}
-            {% endfor %}
-
-            {{ ns.entities | map(attribute='entity_id') | list }}
+        state: '{{ entities | count }}'
+        icon: '{{ entities | iif("mdi:battery-alert", "mdi:battery") }}'
+        attributes:
+          entities: '{{ entities }}'
 
 automation:
   - alias: 'Low Battery'
@@ -59,6 +44,9 @@ automation:
     triggers:
       trigger: 'state'
       entity_id: 'sensor.low_battery'
+    conditions:
+      condition: 'template'
+      value_template: '{{ has_value("sensor.low_battery") }}'
     actions:
       if:
         condition: 'numeric_state'
@@ -74,11 +62,10 @@ automation:
         data:
           target: 'josh_phone'
           title: 'Low Battery'
-          message: >-
-            {{ states('sensor.low_battery') }} devices with low battery.
-
+          message: |-
             {% for entity in state_attr('sensor.low_battery', 'entities') -%}
-            - {{ entity }}
+            - {{ device_name(entity) or entity }} ({{ is_state(entity, 'on') | iif('low', states(entity, with_unit=True)) }})
             {% endfor %}
           tag: 'low-battery'
+          url: '/hass-admin/devices'
     mode: 'restart'
