@@ -9,6 +9,7 @@
 /html5_push_registrations.conf
 /.storage/
 /tts/
+/www/community/
 
 # Python
 __pycache__/
