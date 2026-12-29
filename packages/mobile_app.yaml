@@ -157,12 +157,13 @@ script:
             type: 'url'
 
     variables:
-      device: &device_variable >-
-        {% if device_attr(target, 'id') is not none %}
-          {{ device_attr(target, 'name_by_user') | regex_replace(find="'s\\b", replace="") | slugify }}
-        {% else %}
-          {{ target }}
-        {% endif %}
+      # `target` is a device ID, the slug of a device name, or a list of these.
+      devices: &devices_variable >-
+        {% set ns = namespace(devices=[]) %}
+        {% for item in ([target] if target is string else target) %}
+          {% set ns.devices = ns.devices + [device_attr(item, 'name') | default(item, true) | slugify] %}
+        {% endfor %}
+        {{ ns.devices | unique | list }}
       metadata:
         actions: '{{ actions | default(None) }}'
         alert_once: '{{ alert_once | default(None) }}'
@@ -178,11 +179,15 @@ script:
         tag: '{{ tag | default(None) }}'
         timeout: '{{ timeout | default(None) }}'
     sequence:
-      action: 'notify.mobile_app_{{ device }}'
-      data:
-        title: '{{ title }}'
-        message: '{{ message }}'
-        data: '{{ dict(metadata.items() | rejectattr("1", "none")) }}'
+      repeat:
+        for_each: '{{ devices }}'
+        sequence:
+          action: 'notify.mobile_app_{{ repeat.item }}'
+          data:
+            title: '{{ title }}'
+            message: '{{ message }}'
+            data: '{{ dict(metadata.items() | rejectattr("1", "none")) }}'
+          continue_on_error: true
 
   mobile_app_command:
     alias: 'Mobile App Command'
@@ -215,14 +220,18 @@ script:
           text: null
 
     variables:
-      device: *device_variable
+      devices: *devices_variable
 
     sequence:
-      action: 'notify.mobile_app_{{ device }}'
-      data:
-        message: '{{ command }}'
-        data:
-          command: '{{ data | default }}'
+      repeat:
+        for_each: '{{ devices }}'
+        sequence:
+          action: 'notify.mobile_app_{{ repeat.item }}'
+          data:
+            message: '{{ command }}'
+            data:
+              command: '{{ data | default }}'
+          continue_on_error: true
 
   mobile_app_clear_notification:
     alias: 'Mobile App Clear Notification'
@@ -238,11 +247,15 @@ script:
           text: null
 
     variables:
-      device: *device_variable
+      devices: *devices_variable
 
     sequence:
-      action: 'notify.mobile_app_{{ device }}'
-      data:
-        message: 'clear_notification'
-        data:
-          tag: '{{ tag }}'
+      repeat:
+        for_each: '{{ devices }}'
+        sequence:
+          action: 'notify.mobile_app_{{ repeat.item }}'
+          data:
+            message: 'clear_notification'
+            data:
+              tag: '{{ tag }}'
+          continue_on_error: true
