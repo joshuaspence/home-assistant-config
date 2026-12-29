@@ -7,30 +7,55 @@ template:
         entity_id: 'binary_sensor.zigbee2mqtt_state'
       - trigger: 'time_pattern'
         minutes: '*'
+    variables:
+      # Ignore short outages, such as a restart of Home Assistant, Zigbee2MQTT or
+      # Mosquitto: an entity is added after 5 minutes and stays until it is back.
+      unavailable_entities: >-
+        {% set known = state_attr('sensor.unavailable_entities', 'entities') | default([], true) %}
+
+        {# The TV can't be reached while it is switched off. #}
+        {% set living_room_tv =
+          [
+            'media_player.living_room_tv_adb',
+            'media_player.living_room_tv_androidtv',
+            'media_player.living_room_tv_cast',
+          ] |
+          map('device_id') | reject('none') | map('device_entities') | sum(start=[])
+        %}
+
+        {# Smoke detectors never become `unavailable` on their own, only their `Online` sensor changes. #}
+        {% set smoke_detectors =
+          integration_entities('nest_protect') | expand |
+          selectattr('attributes.device_class', 'eq', 'connectivity') |
+          selectattr('state', 'eq', 'off') |
+          list
+        %}
+
+        {% set unavailable =
+          states |
+          selectattr('state', 'eq', 'unavailable') |
+          rejectattr('domain', 'in', ['group', 'update']) |
+          rejectattr('entity_id', 'in', integration_entities('group')) |
+          rejectattr('entity_id', 'in', living_room_tv) |
+          rejectattr('entity_id', 'in', state_attr('group.ignored_entities', 'entity_id')) |
+          list + smoke_detectors
+        %}
+
+        {{
+          (
+            unavailable | selectattr('entity_id', 'in', known) | list +
+            unavailable | selectattr('last_changed', 'lt', now() - timedelta(minutes=5)) | list
+          ) |
+          map(attribute='entity_id') | unique | sort
+        }}
     sensor:
       - name: 'Unavailable Entities'
         unique_id: '5c27c9c2-bee0-461f-bb08-3fc5abde1340'
-        state: >-
-          {{
-            states |
-            selectattr('state', 'eq', 'unavailable') |
-            rejectattr('domain', 'eq', 'group') |
-            rejectattr('entity_id', 'in', integration_entities('group')) |
-            rejectattr('entity_id', 'in', state_attr('group.ignored_entities', 'entity_id')) |
-            list | count
-          }}
+        state: '{{ unavailable_entities | count }}'
         unit_of_measurement: 'entities'
-        icon: '{{ is_state("sensor.unavailable_entities", "0") | iif("mdi:check-circle", "mdi:alert-circle") }}'
+        icon: '{{ unavailable_entities | iif("mdi:alert-circle", "mdi:check-circle") }}'
         attributes:
-          entities: >-
-            {{
-              states |
-              selectattr('state', 'eq', 'unavailable') |
-              rejectattr('domain', 'eq', 'group') |
-              rejectattr('entity_id', 'in', integration_entities('group')) |
-              rejectattr('entity_id', 'in', state_attr('group.ignored_entities', 'entity_id')) |
-              map(attribute='entity_id') | list
-            }}
+          entities: '{{ unavailable_entities }}'
   - trigger:
       - trigger: 'event'
         event_type: 'device_registry_updated'
@@ -46,7 +71,11 @@ template:
             list | count
           }}
         unit_of_measurement: 'devices'
-        icon: '{{ is_state("sensor.unavailable_devices", "0") | iif("mdi:lan-connect", "mdi:lan-disconnect") }}'
+        icon: >-
+          {{
+            state_attr('sensor.unavailable_entities', 'entities') | default([], true) |
+            map('device_id') | reject('none') | list | iif("mdi:lan-disconnect", "mdi:lan-connect")
+          }}
         availability: '{{ has_value("sensor.unavailable_entities") }}'
         attributes:
           devices: >-
@@ -86,9 +115,12 @@ automation:
   - alias: 'Device Offline'
     id: '7fa5aace-5294-4181-a6f3-4720b1fe1fde'
     triggers:
+      # Without `to` or `not_to`, this also reacts to changes of the attributes.
       trigger: 'state'
       entity_id: 'sensor.unavailable_devices'
-      not_to: 'unavailable'
+    conditions:
+      condition: 'template'
+      value_template: '{{ has_value("sensor.unavailable_devices") }}'
     actions:
       - delay: 5
       - choose:
@@ -111,20 +143,28 @@ automation:
             target: 'josh_phone'
             title: 'Devices Offline'
             subtitle: >-
-              {{ states('sensor.unavailable_devices') }} {{ is_state('sensor.unavailable_devices', '1') | iif('device is', 'devices are') }} offline.
-            message: >-
+              {% set count =
+                state_attr('sensor.unavailable_devices', 'devices') | count +
+                state_attr('sensor.unavailable_devices', 'entities') | count
+              %}
+              {{ count }} {{ (count == 1) | iif('device is', 'devices are') }} offline.
+            message: |-
               {% for device, entities in state_attr('sensor.unavailable_devices', 'devices').items() -%}
               - {{ device_attr(device, 'name_by_user') | default(device_attr(device, 'name'), true) }}
               {% endfor %}
               {% for entity in state_attr('sensor.unavailable_devices', 'entities') -%}
               - {{ entity }}
               {% endfor %}
+            # Only make a sound when a device was added.
+            alert_once: >-
+              {% set before = trigger.from_state.attributes.devices | default([]) if trigger.from_state is defined and trigger.from_state else [] %}
+              {{ state_attr('sensor.unavailable_devices', 'devices') | reject('in', before) | list | count == 0 }}
             channel: 'Device Offline'
             icon: 'mdi:lan-disconnect'
             persistent: true
             sticky: true
             tag: 'devices-offline'
-            url: 'entityId:sensor.unavailable_devices'
-    mode: 'restart'
+            url: '/hass-admin/hass'
+    mode: 'queued'
     trace:
       stored_traces: 10
