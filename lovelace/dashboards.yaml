@@ -5,3 +5,8 @@ hass-admin:
   title: 'Admin'
   icon: 'mdi:cog'
   require_admin: true
+lovelace:
+  mode: 'yaml'
+  filename: 'ui-lovelace.yaml'
+  title: 'Overview'
+  icon: 'mdi:view-dashboard'
