@@ -22,7 +22,7 @@
       },
       "auth_method": {
         "title": "Authentication Method",
-        "description": "Choose how to connect your Nest account. The Chrome Extension method is recommended for most users.",
+        "description": "Choose how to connect your Nest account. The Chrome Extension method is recommended for most users.\n\nIf browser credentials (extension or manual) keep expiring within hours, for example because the browser you copied them from stays open and signed in to Google, use **Master token (experimental)** instead.",
         "data": {
           "method": "Method"
         }
@@ -172,6 +172,9 @@
       "current_temperature": {
         "name": "Temperature"
       },
+      "last_updated_at": {
+        "name": "Last updated"
+      },
       "smoke_status_sensor": {
         "name": "Smoke alarm state",
         "state": {
@@ -226,6 +229,12 @@
       "steam_detection_enable": {
         "name": "Steam check"
       }
+    }
+  },
+  "issues": {
+    "protects_without_data": {
+      "title": "Nest sends no data for some Protects",
+      "description": "Nest lists {count} Protect(s) in {homes} without sending any data for them, so they can't be added to Home Assistant: {devices}.\n\nThis can last a few hours after a Protect is added, reset or moved to another account in the Nest or Google Home app. Once Nest sends their data, reload the integration if they don't appear on their own.\n\nIf you removed one of these Protects, you can ignore this issue. If a Protect you still use stays missing, open an issue on GitHub and attach the diagnostics of this integration."
     }
   }
 }

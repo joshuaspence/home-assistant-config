@@ -1,6 +1,7 @@
 # Home Assistant
 /.cache/
 /.cloud/
+/custom_components/
 /.ha_run.lock
 /.HA_VERSION
 /home-assistant.log
