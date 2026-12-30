@@ -19,7 +19,6 @@ sensor:
       filters:
         lambda: 'return abs(x);'
 
-      # TODO: Move this to a Home Assistant automation.
       on_value:
         if:
           condition:
@@ -28,18 +27,16 @@ sensor:
               - switch.is_on: 'switch2'
           then:
             - switch.turn_off: 'switch2'
-            - homeassistant.action:
-                action: 'persistent_notification.create'
+            - homeassistant.event:
+                event: 'esphome.cutoff'
                 data:
-                  title: '${device_name} Power Usage'
-                data_template:
-                  message: 'Switch turned off because power exceeded ${max_power}W'
+                  device_name: '${device_name}'
+                  message: 'Output 2 turned off because its power reached ${max_power} W.'
     active_power_b:
       name: 'Output 1 Power'
       filters:
         lambda: 'return abs(x);'
 
-      # TODO: Move this to a Home Assistant automation.
       on_value:
         if:
           condition:
@@ -48,10 +45,9 @@ sensor:
               - switch.is_on: 'switch1'
           then:
             - switch.turn_off: 'switch1'
-            - homeassistant.action:
-                action: 'persistent_notification.create'
+            - homeassistant.event:
+                event: 'esphome.cutoff'
                 data:
-                  title: '${device_name} Power Usage'
-                data_template:
-                  message: 'Switch turned off because power exceeded ${max_power}W'
+                  device_name: '${device_name}'
+                  message: 'Output 1 turned off because its power reached ${max_power} W.'
     update_interval: '30s'

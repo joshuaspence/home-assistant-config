@@ -22,7 +22,6 @@ sensor:
       reference_resistance: '10kOhm'
     accuracy_decimals: 1
 
-    # TODO: Move this to a Home Assistant automation.
     on_value:
       if:
         # This isn't an `on_value_range`, because that only triggers when the
@@ -46,9 +45,8 @@ sensor:
                   obj->turn_off();
                 }
               }
-          - homeassistant.action:
-              action: 'persistent_notification.create'
+          - homeassistant.event:
+              event: 'esphome.cutoff'
               data:
-                title: '${device_name} Overheated'
-              data_template:
-                message: 'Switch turned off because temperature exceeded ${max_temp}°C'
+                device_name: '${device_name}'
+                message: 'All outputs turned off because the temperature reached ${max_temp} °C.'
