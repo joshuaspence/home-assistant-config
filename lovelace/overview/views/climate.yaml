@@ -5,6 +5,8 @@ path: 'climate'
 cards:
   - type: 'thermostat'
     entity: 'climate.aircon'
+    features:
+      - type: 'climate-hvac-modes'
 
   - type: 'entities'
     title: 'Downstairs'
