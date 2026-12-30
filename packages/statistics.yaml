@@ -107,10 +107,3 @@ sensor:
       - 'sensor.basement_west_temperature'
     type: 'mean'
     name: 'Basement Temperature'
-
-  - platform: 'mold_indicator'
-    name: 'Basement Mould Indicator'
-    indoor_temp_sensor: 'sensor.basement_temperature'
-    indoor_humidity_sensor: 'sensor.basement_humidity'
-    outdoor_temp_sensor: 'sensor.outside_temperature'
-    calibration_factor: 0.84

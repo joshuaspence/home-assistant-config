@@ -325,7 +325,6 @@ cards:
             'hacs',
             'hassio',
             'mobile_app',
-            'mold_indicator',
             'rpi_power',
             'speedtestdotnet',
             'sql',
