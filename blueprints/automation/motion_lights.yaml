@@ -83,6 +83,45 @@ conditions:
       state: 'on'
 
 actions:
+  # After a restart, `automations/motion_lights_restart.yaml` starts this. Turn off the lights that are still
+  # on once nobody has been there for `off_delay`.
+  - if: '{{ restart is defined }}'
+    then:
+      - if:
+          condition: 'state'
+          entity_id: !input 'light_target'
+          match: 'any'
+          state: 'on'
+        then:
+          - repeat:
+              sequence:
+                - wait_for_trigger:
+                    - trigger: 'state'
+                      entity_id: !input 'trigger_sensor'
+                      to: null
+                    - trigger: 'state'
+                      entity_id: !input 'light_target'
+                      to: 'off'
+                  timeout: !input 'off_delay'
+              until:
+                or:
+                  - and:
+                      - '{{ wait.trigger is none }}'
+                      - not:
+                          condition: 'state'
+                          entity_id: !input 'trigger_sensor'
+                          match: 'any'
+                          state: 'on'
+
+                  # Somebody has turned them off.
+                  - not:
+                      condition: 'state'
+                      entity_id: !input 'light_target'
+                      match: 'any'
+                      state: 'on'
+          - action: 'light.turn_off'
+            entity_id: !input 'light_target'
+      - stop: 'There is nothing else to do after a restart.'
   - action: 'light.turn_on'
     entity_id: !input 'light_target'
   - wait_for_trigger:
