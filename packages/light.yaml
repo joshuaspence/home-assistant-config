@@ -110,6 +110,26 @@ light:
 
   # Groups
   - platform: 'group'
+    name: 'Kitchen Spotlights'
+    unique_id: '77459ec7-307a-48e9-afec-704d78a22515'
+    entities:
+      - 'light.kitchen_benchtop'
+      - 'light.kitchen_cooktop'
+      - 'light.kitchen_sink'
+
+  - platform: 'group'
+    name: 'Outside East'
+    unique_id: '17507ebc-4c2d-423b-8763-3ca4af859f56'
+    entities:
+      - 'light.outside_ene'
+      - 'light.outside_ese'
+  - platform: 'group'
+    name: 'Outside North'
+    unique_id: 'f80457e7-bbed-41a0-b151-444a2e80c9ba'
+    entities:
+      - 'light.outside_nne'
+      - 'light.outside_nnw'
+  - platform: 'group'
     name: 'Outside Wall'
     unique_id: '57be9955-326a-4f4f-af59-4ac012c5d0ab'
     entities:

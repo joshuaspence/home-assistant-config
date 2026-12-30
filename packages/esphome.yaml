@@ -102,10 +102,7 @@ automation:
         button2_click:
           action: 'light.toggle'
           data:
-            entity_id:
-              - 'light.kitchen_benchtop'
-              - 'light.kitchen_cooktop'
-              - 'light.kitchen_sink'
+            entity_id: 'light.kitchen_spotlights'
 
   - id: 'fc38dbdd-1b4e-490d-85fe-0c252c1190cd'
     alias: 'kitchen_shelly Buttons'
@@ -131,9 +128,7 @@ automation:
         button2_click:
           action: 'light.toggle'
           data:
-            entity_id:
-              - 'light.outside_ene'
-              - 'light.outside_ese'
+            entity_id: 'light.outside_east'
 
   - id: '9be293a3-53e7-4cd2-ad3f-d3bf0d6dfa76'
     alias: 'living_room_east_shelly Buttons'
@@ -159,9 +154,7 @@ automation:
         button1_click:
           action: 'light.toggle'
           data:
-            entity_id:
-              - 'light.outside_nne'
-              - 'light.outside_nnw'
+            entity_id: 'light.outside_north'
         button2_click:
           action: 'light.toggle'
           data:

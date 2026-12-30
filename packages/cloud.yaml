@@ -18,12 +18,15 @@ cloud:
         - 'light.bathroom'
         - 'light.hallway'
         - 'light.kitchen'
+        - 'light.kitchen_spotlights'
         - 'light.living_room'
         - 'light.living_room_east'
         - 'light.living_room_north'
         - 'light.living_room_south'
         - 'light.living_room_west'
         - 'light.office'
+        - 'light.outside_east'
+        - 'light.outside_north'
         - 'light.outside_wall'
 
         # Heat lamp
