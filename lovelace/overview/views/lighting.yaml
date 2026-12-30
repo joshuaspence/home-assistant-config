@@ -131,16 +131,10 @@ cards:
         entities:
           - entity: 'automation.attic_door_lights'
             name: 'Attic'
-          - entity: 'automation.back_door_lights'
-            name: 'Back Door'
           - entity: 'automation.basement_door_lights'
             name: 'Basement'
-          - entity: 'automation.front_door_lights'
-            name: 'Front Door'
           - entity: 'automation.office_door_lights'
             name: 'Office'
-          - entity: 'automation.side_door_lights'
-            name: 'Side Door'
       - type: 'custom:fold-entity-row'
         head:
           type: 'section'

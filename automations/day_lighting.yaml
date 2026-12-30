@@ -5,18 +5,9 @@ triggers:
   trigger: 'sun'
   event: 'sunrise'
 actions:
+  # Don't turn the toilet light off while somebody is in there.
+  - wait_template: >-
+      {% set sensor = states.binary_sensor.toilet_occupancy %}
+      {{ not sensor or (sensor.state != 'on' and now() - sensor.last_changed > timedelta(minutes=5)) }}
+    timeout: 1800
   - scene: 'scene.day_time'
-
-  # TODO: Remove this hack.
-  - action: 'light.turn_on'
-    target:
-      entity_id:
-        - 'light.hallway'
-        - 'light.toilet'
-    data:
-      brightness: 255
-  - action: 'light.turn_off'
-    target:
-      entity_id:
-        - 'light.hallway'
-        - 'light.toilet'
