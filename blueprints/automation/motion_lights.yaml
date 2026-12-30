@@ -50,7 +50,7 @@ blueprint:
           min: 0
           max: 1000
           step: 10
-          unit_of_measurement: 'lux'
+          unit_of_measurement: 'lx'
 
     off_delay:
       name: 'Off Delay'
