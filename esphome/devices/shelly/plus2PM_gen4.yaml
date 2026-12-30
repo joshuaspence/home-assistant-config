@@ -26,7 +26,7 @@ packages:
   temperature: !include
     file: 'packages/temperature.yaml'
     vars:
-      adc_attenuation: '11db'
+      adc_attenuation: '12db'
       adc_pin: 'GPIO4'
       resistor: '10kOhm'
 
