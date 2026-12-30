@@ -49,7 +49,8 @@ cards:
     title: 'Downstairs'
     show_header_toggle: false
     entities:
-      - 'light.dining_room'
+      - entity: 'light.dining_room'
+        name: 'Dining Room'
       - type: 'custom:fold-entity-row'
         head: 'light.kitchen'
         entities:
@@ -63,7 +64,8 @@ cards:
             name: 'Main'
           - entity: 'light.kitchen_sink'
             name: 'Sink'
-      - 'light.laundry'
+      - entity: 'light.laundry'
+        name: 'Laundry'
       - type: 'custom:fold-entity-row'
         head: 'light.living_room'
         entities:
@@ -91,8 +93,10 @@ cards:
             name: 'Heat'
           - entity: 'light.bathroom_mirror'
             name: 'Mirror'
-      - 'light.bedroom_1'
-      - 'light.bedroom_2'
+      - entity: 'light.bedroom_1'
+        name: 'Bedroom 1'
+      - entity: 'light.bedroom_2'
+        name: 'Bedroom 2'
       - type: 'custom:fold-entity-row'
         head: 'light.hallway'
         entities:
@@ -108,7 +112,9 @@ cards:
           - entity: 'light.office_main'
             name: 'Main'
       - type: 'custom:fold-entity-row'
-        head: 'light.toilet'
+        head:
+          entity: 'light.toilet'
+          name: 'Toilet'
         entities:
           - entity: 'light.toilet'
             name: 'Main'
@@ -119,8 +125,10 @@ cards:
     title: 'Outside'
     show_header_toggle: false
     entities:
-      - 'light.driveway'
-      - 'light.front_patio'
+      - entity: 'light.driveway'
+        name: 'Driveway'
+      - entity: 'light.front_patio'
+        name: 'Front Patio'
       - type: 'custom:fold-entity-row'
         head: 'light.outside_wall'
         entities:
@@ -144,12 +152,18 @@ cards:
       - type: 'custom:fold-entity-row'
         head: 'light.attic'
         entities:
-          - 'light.attic_main'
-          - 'light.attic_ridge'
-          - 'light.attic_1'
-          - 'light.attic_2'
-          - 'light.attic_3'
-      - 'light.basement'
+          - entity: 'light.attic_main'
+            name: 'Main'
+          - entity: 'light.attic_ridge'
+            name: 'Ridge'
+          - entity: 'light.attic_1'
+            name: 'Light Strip 1'
+          - entity: 'light.attic_2'
+            name: 'Light Strip 2'
+          - entity: 'light.attic_3'
+            name: 'Light Strip 3'
+      - entity: 'light.basement'
+        name: 'Basement'
 
   - type: 'custom:auto-entities'
     card:

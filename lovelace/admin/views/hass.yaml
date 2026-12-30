@@ -251,6 +251,11 @@ cards:
     filter:
       include:
         - state: 'unavailable'
+          options: &entity_name_first
+            # Long names are cut off at the end, so the device comes last.
+            name:
+              - type: 'entity'
+              - type: 'device'
       exclude:
         - group: 'group.ignored_entities'
         - attributes:
@@ -266,6 +271,7 @@ cards:
     filter:
       include:
         - state: 'unknown'
+          options: *entity_name_first
       exclude:
         - domain: 'button'
         - entity_id: 'binary_sensor.*_phone_high_accuracy_mode'
