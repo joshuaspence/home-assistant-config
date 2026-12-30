@@ -1,0 +1,98 @@
+---
+id: '5ca93ff1-44ac-4759-b914-214d09279f10'
+alias: 'Open Doors Check'
+description: 'Say so when an outside door is open or unlocked after Bed Time, after arming the alarm or when everybody has left.'
+triggers:
+  - trigger: 'state'
+    entity_id: 'group.family'
+    from: 'home'
+    to: 'not_home'
+    for: '00:02:00'
+  - trigger: 'state'
+    entity_id: 'scene.bed_time'
+    not_from: 'unavailable'
+    not_to:
+      - 'unavailable'
+      - 'unknown'
+  - trigger: 'state'
+    entity_id: 'alarm_control_panel.alarm'
+    from:
+      - 'arming'
+      - 'disarmed'
+    to:
+      - 'armed_away'
+      - 'armed_home'
+      - 'armed_night'
+conditions:
+  # Ignore the scenes being reloaded.
+  condition: 'template'
+  value_template: '{{ trigger.from_state is not none and trigger.to_state is not none }}'
+actions:
+  # Stop waiting as soon as everything is fine. The locks run on batteries and can take a while to
+  # report back after `scene.bed_time`.
+  - wait_template: >-
+      {{
+        is_state('binary_sensor.external_doors', 'off') and
+        state_attr('binary_sensor.external_doors', 'entity_id') | reject('is_state', 'off') | list | count == 0 and
+        is_state('lock.back_door', 'locked') and
+        is_state('lock.front_door', 'locked')
+      }}
+    timeout: '{{ [120 - as_timestamp(now()) + as_timestamp(states("scene.bed_time"), 0), 30] | max }}'
+  - variables:
+      # Windows are only mentioned if the alarm is armed away, or if nobody is home and there is
+      # another problem. Otherwise they could have been left open on purpose.
+      problems: >-
+        {% set ns = namespace(doors=[], windows=[]) %}
+        {% set doors = state_attr('binary_sensor.external_doors', 'entity_id') or ['binary_sensor.external_doors'] %}
+        {% for door in doors | reject('is_state', 'off') %}
+          {% set name = state_attr(door, 'friendly_name') or door %}
+          {% set ns.doors = ns.doors + [name ~ is_state(door, 'on') | iif(' is open', ' sensor is offline')] %}
+        {% endfor %}
+        {% for lock in ['lock.back_door', 'lock.front_door'] | reject('is_state', 'locked') %}
+          {% set name = state_attr(lock, 'friendly_name') or lock %}
+          {% set ns.doors = ns.doors + [name ~ has_value(lock) | iif(' is ' ~ states(lock), ' lock is offline')] %}
+        {% endfor %}
+        {% set armed_away = is_state('alarm_control_panel.alarm', 'armed_away') %}
+        {% if armed_away or (ns.doors and is_state('group.family', 'not_home')) %}
+          {% for window in expand('binary_sensor.all_windows') if window.state == 'on' %}
+            {% set ns.windows = ns.windows + [window.name ~ ' is open'] %}
+          {% endfor %}
+        {% endif %}
+        {{ (ns.doors + ns.windows) | sort }}
+  - if: '{{ problems | count > 0 }}'
+    then:
+      # One call per phone, so that a problem with one phone can't stop the other one
+      # from being notified.
+      parallel:
+        - action: 'script.mobile_app_notify'
+          data:
+            target: 'josh_phone'
+            <<: &open_doors_notification
+              title: 'Open Doors'
+              message: |-
+                {% for problem in problems -%}
+                - {{ problem }}
+                {% endfor %}
+              tag: 'open-doors'
+
+              # Leaving and arming the alarm belong together, don't make a sound twice.
+              alert_once: >-
+                {{
+                  not this.attributes.current and
+                  now() - (this.attributes.last_triggered or now() - timedelta(days=1)) < timedelta(minutes=15)
+                }}
+        - action: 'script.mobile_app_notify'
+          data:
+            target: 'lily_phone'
+            <<: *open_doors_notification
+    else:
+      parallel:
+        - action: 'script.mobile_app_clear_notification'
+          data:
+            target: 'josh_phone'
+            tag: 'open-doors'
+        - action: 'script.mobile_app_clear_notification'
+          data:
+            target: 'lily_phone'
+            tag: 'open-doors'
+mode: 'restart'

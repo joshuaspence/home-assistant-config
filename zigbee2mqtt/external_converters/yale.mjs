@@ -7,6 +7,8 @@ const boolean = { valueOn: [true, 1], valueOff: [false, 0] };
 
 export default {
   ...base,
+  // Raise this after every change, otherwise Zigbee2MQTT does not configure the locks again.
+  version: '0.0.1',
   extend: [
     ...base.extend,
     m.binary({

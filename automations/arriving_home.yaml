@@ -10,31 +10,28 @@ triggers:
 conditions:
   condition: 'sun'
   after: 'sunset'
+  before: 'sunrise'
 
 # TODO: Add welcome message (see https://github.com/stanvx/Home-Assistant-Configuration/blob/master/packages/welcome_home.yaml).
 actions:
   # Turn some lights on when we arrive home.
-  - parallel:
-      - action: 'scene.turn_on'
-        entity_id: 'scene.arriving_home'
+  - action: 'scene.turn_on'
+    target:
+      entity_id: 'scene.arriving_home'
 
-  # Wait for the door to be opened.
+  # Wait for a door to be closed behind us, or for 15 minutes if we are already inside.
   - wait_for_trigger:
       trigger: 'state'
-      entity_id: 'binary_sensor.front_door'
-      from: 'off'
-      to: 'on'
-    timeout: 900
-    continue_on_timeout: false
-
-  # Turn some lights off after the door is closed.
-  - wait_for_trigger:
-      trigger: 'state'
-      entity_id: 'binary_sensor.front_door'
-      from: 'on'
+      entity_id: 'binary_sensor.external_doors'
       to: 'off'
-    timeout: 300
+    timeout: 900
+
+  # Turn some lights off once nobody has been outside for 5 minutes.
   - delay: 300
+  - wait_template: >-
+      {{ not is_state('binary_sensor.external_occupancy', 'on')
+         and now() - states.binary_sensor.external_occupancy.last_changed > timedelta(minutes=5) }}
   - action: 'light.turn_off'
-    entity_id: 'light.outside_wall'
-mode: 'single'
+    target:
+      entity_id: 'light.outside_wall'
+mode: 'restart'

@@ -33,10 +33,24 @@ automation:
         - 'binary_sensor.smoke_alarm'
       to: 'on'
     actions:
-      action: 'script.mobile_app_notify'
-      data:
-        target:
-          - 'josh_phone'
-          - 'lily_phone'
-        title: '{{ trigger.to_state.attributes.friendly_name }}'
-        url: 'entityId:{{ trigger.entity_id }}'
+      # One call per phone, so that a problem with one phone can't stop the other
+      # one from being notified.
+      parallel:
+        - action: 'script.mobile_app_notify'
+          data:
+            target: 'josh_phone'
+            <<: &smoke_alarm_notification
+              title: '{{ trigger.to_state.attributes.friendly_name }}'
+              message: >-
+                Detected by {{
+                  expand(trigger.entity_id) | selectattr('state', 'eq', 'on') |
+                  map(attribute='entity_id') | map('device_name') | join(' and ')
+                }}.
+              critical: true
+              tag: '{{ trigger.entity_id }}'
+              url: 'entityId:{{ trigger.entity_id }}'
+        - action: 'script.mobile_app_notify'
+          data:
+            target: 'lily_phone'
+            <<: *smoke_alarm_notification
+    mode: 'parallel'
