@@ -2,7 +2,7 @@
 packages:
   common: !include '../../packages/common.yaml'
   platform: !include '../../packages/platform/esp32.yaml'
-  stream_server: !include 'packages/stream_server.yaml'
+  uart_tcp: !include 'packages/uart_tcp.yaml'
 
 esphome:
   on_boot:
