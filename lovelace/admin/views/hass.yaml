@@ -324,6 +324,7 @@ cards:
             'dnsip',
             'hacs',
             'hassio',
+            'marketplace',
             'mobile_app',
             'rpi_power',
             'speedtestdotnet',
