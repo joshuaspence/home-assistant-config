@@ -25,6 +25,8 @@ automation:
         light_data: &night_brightness
           # The bulbs remember their brightness, so it has to be set during the day as well.
           brightness_pct: '{{ iif(is_state("binary_sensor.night", "on"), 10, 100) }}'
+          # Without this, Zigbee2MQTT sets the brightness instantly instead of letting the bulbs fade in.
+          transition: 1
         illuminance_sensor: 'sensor.bathroom_illuminance'
 
   - id: '6154f2b2-f20f-420d-a79d-23aeabab6044'
