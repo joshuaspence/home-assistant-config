@@ -5,7 +5,15 @@ path: 'devices'
 cards:
   - type: 'custom:battery-state-card'
     title: 'Battery Levels'
-    sort_by_level: 'asc'
+    sort: 'state'
+    collapse:
+      - name: '{count} batteries above 20%'
+        icon: 'mdi:battery'
+        min: 21
+    state_map:
+      - from: 'on'
+        to: 0
+        display: 'Low'
     filter:
       include:
         - name: 'entity_id'
@@ -13,16 +21,19 @@ cards:
         - name: 'attributes.device_class'
           value: 'battery'
       exclude:
-        - name: 'state'
-          value: 'unavailable'
-        - name: 'entity_id'
-          value: 'binary_sensor.*_battery_low'
+        # Binary sensors only matter here when they report a battery problem.
+        - and:
+            - name: 'entity_id'
+              value: 'binary_sensor.*'
+            - not:
+                - name: 'state'
+                  value: 'on'
         - name: 'entity_id'
           value: 'sensor.low_battery'
         - name: 'entity_id'
           value: 'sensor.*_phone_battery_level'
     bulk_rename:
-      - from: '/ [Bb]attery$/'
+      - from: '/ [Bb]attery( [Ll]evel)?$/'
         to: ''
 
   - type: 'custom:auto-entities'

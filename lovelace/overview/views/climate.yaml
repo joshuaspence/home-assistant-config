@@ -198,8 +198,10 @@ cards:
             name: 'Attic'
           - entity: 'sensor.outside_temperature'
             name: 'Outside'
-          - entity: 'fan.attic'
-            name: 'Attic Fan'
+          - entity: 'fan.attic_east'
+            name: 'Attic East Fan'
+          - entity: 'fan.attic_west'
+            name: 'Attic West Fan'
           - entity: 'fan.rooftop_east'
             name: 'Rooftop East Fan'
 

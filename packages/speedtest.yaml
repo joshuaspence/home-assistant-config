@@ -4,19 +4,12 @@ automation:
   - alias: 'Speedtest Unavailable'
     id: 'c142089f-4826-4de4-b813-c188885e874f'
     triggers:
+      # All three sensors come from the same test, so one of them is enough.
       trigger: 'state'
-      entity_id: &entity_id
-        - 'sensor.speedtest_download'
-        - 'sensor.speedtest_ping'
-        - 'sensor.speedtest_upload'
-      to: &state 'unavailable'
+      entity_id: &entity_id 'sensor.speedtest_download'
+      to: 'unavailable'
       for: 60
-    conditions:
-      condition: 'state'
-      entity_id: *entity_id
-      state: *state
     actions:
       action: 'homeassistant.update_entity'
       target:
         entity_id: *entity_id
-    mode: 'restart'

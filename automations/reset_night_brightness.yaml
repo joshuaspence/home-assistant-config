@@ -1,0 +1,32 @@
+---
+id: '7a1d0169-a8fd-4c29-82b6-e71cf49bb1b1'
+alias: 'Reset Night Brightness'
+
+# The motion sensors turn on these lights with a low brightness at night, and the bulbs remember that the
+# next time they are turned on.
+triggers:
+  trigger: 'state'
+  entity_id:
+    - 'light.bathroom_mirror'
+    - 'light.dining_room'
+    - 'light.kitchen_main'
+    - 'light.laundry'
+  from: 'off'
+  to: 'on'
+conditions:
+  - '{{ trigger.to_state.attributes.brightness | int(255) < 30 }}'
+
+  # At night only if a wall switch has turned the light on.
+  - >-
+    {{
+      not is_state('binary_sensor.night', 'on') or
+      trigger.to_state.context.id in
+        states.automation | selectattr('entity_id', 'search', '_shelly(_[0-9]+)?_buttons$') | map(attribute='context.id') | list
+    }}
+actions:
+  - action: 'light.turn_on'
+    target:
+      entity_id: '{{ trigger.entity_id }}'
+    data:
+      brightness: 255
+mode: 'parallel'

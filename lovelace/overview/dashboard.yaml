@@ -4,7 +4,7 @@ views:
   - !include 'views/lighting.yaml'
   - !include 'views/climate.yaml'
   - !include 'views/security.yaml'
+  - !include 'views/camera.yaml'
   - !include 'views/family.yaml'
   - !include 'views/media.yaml'
-  - !include 'views/camera.yaml'
   - !include 'views/energy.yaml'

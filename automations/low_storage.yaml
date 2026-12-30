@@ -2,12 +2,17 @@
 id: 'ffb89ef2-6be4-4625-9e12-953d23b5b4a7'
 alias: 'Low Storage'
 triggers:
-  trigger: 'numeric_state'
-  entity_id: 'sensor.disk_use_percent'
-  above: '90'
+  - trigger: 'numeric_state'
+    entity_id: &disk_use 'sensor.disk_use_percent'
+    above: 90
+  - trigger: 'numeric_state'
+    entity_id: *disk_use
+    above: 95
 actions:
   action: 'script.mobile_app_notify'
   data:
     target: 'josh_phone'
-    message: '{{ trigger.to_state.state }}'
+    message: 'The Home Assistant disk is {{ trigger.to_state.state }}% full.'
     title: 'Low Storage'
+    tag: 'low-storage'
+    url: '/config/storage'

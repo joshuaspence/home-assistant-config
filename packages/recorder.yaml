@@ -12,4 +12,7 @@ recorder:
     domains: []
     entities: []
     entity_globs: []
-    event_types: []
+    event_types:
+      # The data of these events doesn't belong in the database.
+      - 'call_service'
+      - 'netgear_lte_sms'
