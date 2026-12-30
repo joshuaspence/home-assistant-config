@@ -20,7 +20,7 @@ cards:
         template: 'fold_entity_row'
         variables:
           - head_entity: &external_occupancy 'binary_sensor.external_occupancy'
-          - row_trim_suffix: 'Occupancy'
+          - row_trim_suffix: '(Motion Sensor )?Occupancy'
       - type: 'custom:decluttering-card'
         template: 'fold_entity_row'
         variables:

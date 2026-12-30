@@ -1,0 +1,22 @@
+---
+id: '5b7c3d0e-92f1-4d5a-8c0b-6a1e2f49d871'
+alias: 'Bed Time Bathroom'
+description: 'Turn off the bathroom lights after `scene.bed_time`, but not while somebody is in there.'
+triggers:
+  trigger: 'state'
+  entity_id: 'scene.bed_time'
+conditions:
+  # The state of a scene is the time when it was last activated. Ignore restarts and reloads.
+  - '{{ trigger.from_state is not none and trigger.from_state.state != "unavailable" }}'
+  - '{{ trigger.to_state is not none and trigger.to_state.state not in ["unavailable", "unknown"] }}'
+actions:
+  - wait_template: >-
+      {% set sensor = states.binary_sensor.bathroom_occupancy %}
+      {{ not sensor or (sensor.state != 'on' and now() - sensor.last_changed > timedelta(minutes=15)) }}
+    timeout: 7200
+  - action: 'light.turn_off'
+    target:
+      entity_id:
+        - 'light.bathroom'
+        - 'light.bathroom_heat'
+mode: 'restart'
