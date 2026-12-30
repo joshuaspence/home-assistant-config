@@ -32,9 +32,6 @@ binary_sensor:
     name: 'Status'
 
 button:
-  - platform: 'shutdown'
-    name: 'Shutdown'
-    disabled_by_default: true
   - platform: 'safe_mode'
     name: 'Safe Mode'
     disabled_by_default: true
