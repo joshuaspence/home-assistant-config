@@ -20,4 +20,5 @@ actions:
       entity_id: '{{ trigger.entity_id }}'
     data:
       brightness: 255
+      transition: 1
 mode: 'parallel'
