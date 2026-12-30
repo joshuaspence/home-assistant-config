@@ -12,5 +12,3 @@
   type: 'module'
 - url: '/local/community/lovelace-template-entity-row/template-entity-row.js?v=1'
   type: 'module'
-- url: '/local/community/surveillance-card/surveillance-card.js?v=1'
-  type: 'module'
