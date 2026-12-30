@@ -5,8 +5,8 @@ on:
   push:
     branches:
       - 'master'
-  schedule:
-    - cron: '0 0 * * *'
+  workflow_call: {}
+  workflow_dispatch: {}
 jobs:
   esphome:
     runs-on: 'ubuntu-latest'
@@ -38,9 +38,14 @@ jobs:
           - 'beta'
           - 'stable'
     continue-on-error: '${{ matrix.version != ''stable'' }}'
+    container:
+      image: 'ghcr.io/home-assistant/home-assistant:${{ matrix.version }}'
     steps:
       - uses: 'actions/checkout@v4'
-      - uses: 'frenck/action-home-assistant@v1.4'
-        with:
-          secrets: '.github/stubs/hass_secrets.yaml'
-          version: '${{ matrix.version }}'
+      - run: 'cp .github/stubs/hass_secrets.yaml secrets.yaml'
+      # `check_config` also exits with 0 if it had to drop an automation, a script or a template entity. Such problems are
+      # only logged, so fail if there are any errors in the log.
+      - shell: 'bash'
+        run: |
+          python3 -m homeassistant --script check_config --config . --fail-on-warnings 2>&1 | tee check_config.log
+          ! grep '^ERROR:' check_config.log

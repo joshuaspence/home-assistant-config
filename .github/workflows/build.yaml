@@ -5,8 +5,8 @@ on:
   push:
     branches:
       - 'master'
-  schedule:
-    - cron: '0 0 * * *'
+  workflow_call: {}
+  workflow_dispatch: {}
 jobs:
   esphome:
     runs-on: 'ubuntu-latest'
