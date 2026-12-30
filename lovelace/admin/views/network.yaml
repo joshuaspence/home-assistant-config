@@ -31,19 +31,6 @@ cards:
         name: 'IPv6'
 
   - type: 'entities'
-    title: 'Netgear LTE'
-    icon: 'mdi:signal-cellular-3'
-    entities:
-      - entity: 'binary_sensor.netgear_lte_mobile_connected'
-        name: 'Mobile Connected'
-      - entity: 'binary_sensor.netgear_lte_roaming'
-        name: 'Roaming'
-      - entity: 'sensor.netgear_lte_sms'
-        name: 'SMS'
-      - entity: 'sensor.netgear_lte_usage'
-        name: 'Usage'
-
-  - type: 'entities'
     title: 'Certificate Expiry'
     icon: 'mdi:certificate'
     entities:
