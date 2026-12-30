@@ -28,6 +28,12 @@ blueprint:
         entity:
           domain: 'light'
           multiple: true
+    light_data:
+      name: 'Light Data'
+      description: 'Data for `light.turn_on`, for example the brightness.'
+      default: {}
+      selector:
+        object: null
 
     illuminance_sensor:
       name: 'Illuminance Sensor'
@@ -124,6 +130,7 @@ actions:
       - stop: 'There is nothing else to do after a restart.'
   - action: 'light.turn_on'
     entity_id: !input 'light_target'
+    data: !input 'light_data'
   - wait_for_trigger:
       # All sensors have been off for `off_delay`. Sensors that were already on before the lights
       # were turned on don't count, e.g. a door that has been open since the afternoon.
