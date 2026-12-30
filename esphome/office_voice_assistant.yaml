@@ -4,7 +4,14 @@ substitutions:
   name: 'office_voice_assistant'
 
 packages:
-  Nabu Casa.Home Assistant Voice PE: 'github://esphome/voice-kit/home-assistant-voice.yaml@0579e7b9d8504264719c593474c85447253c9dc1'
+  Nabu Casa.Home Assistant Voice PE: 'github://esphome/home-assistant-voice-pe/home-assistant-voice.yaml@0579e7b9d8504264719c593474c85447253c9dc1'
+
+external_components:
+  # The package loads this component from the `dev` branch, but the last source
+  # takes precedence. Keep this in sync with the package.
+  - source: 'github://esphome/home-assistant-voice-pe@0579e7b9d8504264719c593474c85447253c9dc1'
+    components:
+      - 'voice_kit'
 
 esphome:
   name: '${name}'
@@ -12,6 +19,7 @@ esphome:
   friendly_name: '${friendly_name}'
 
 api:
+  reboot_timeout: '12h'
   encryption:
     key: !secret 'api.encryption.key'
 
