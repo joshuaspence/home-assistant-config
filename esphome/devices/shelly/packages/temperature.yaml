@@ -15,6 +15,7 @@ sensor:
     id: 'temperature_resistance'
   - platform: 'ntc'
     name: 'Temperature'
+    entity_category: 'diagnostic'
     sensor: 'temperature_resistance'
     calibration:
       b_constant: 3350
