@@ -47,7 +47,6 @@
   icon: 'mdi:bed'
   entities:
     fan.homelab: 'on'
-    light.bathroom: 'off'
     light.dining_room: 'off'
     light.hallway:
       brightness: 25
