@@ -1,0 +1,22 @@
+---
+id: '13d6f7c2-b75a-455a-8e2d-1be8e00d3962'
+alias: 'Motion Lights After Restart'
+
+# The motion light automations don't continue after a restart, so nothing would turn off the lights that
+# were on at that moment.
+triggers:
+  trigger: 'homeassistant'
+  event: 'start'
+actions:
+  # Zigbee2MQTT needs some time to report the states of the lights and sensors.
+  - delay: '00:02:00'
+  - action: 'automation.trigger'
+    target:
+      entity_id: >-
+        {{
+          states.automation | selectattr('state', 'eq', 'on') | map(attribute='entity_id') |
+          select('search', '_motion_lights$') | list
+        }}
+    data:
+      variables:
+        restart: true

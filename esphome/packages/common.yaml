@@ -9,6 +9,7 @@ esphome:
   min_version: '2026.11.0'
 
 api:
+  reboot_timeout: '12h'
   encryption:
     key: !secret 'api.encryption.key'
 

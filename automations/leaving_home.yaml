@@ -8,6 +8,7 @@ triggers:
   to: 'not_home'
 actions:
   - action: 'light.turn_off'
+    continue_on_error: true
     entity_id: 'all'
   - action: 'climate.turn_off'
     entity_id: 'climate.aircon'

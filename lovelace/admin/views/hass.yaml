@@ -232,16 +232,15 @@ cards:
   - type: 'entities'
     entities:
       - entity: 'sensor.unavailable_devices'
-      - type: 'attribute'
-        entity: 'sensor.unavailable_devices'
-        attribute: 'devices'
-      - type: 'attribute'
-        entity: 'sensor.unavailable_devices'
-        attribute: 'entities'
       - entity: 'sensor.unavailable_entities'
-      - type: 'attribute'
-        entity: 'sensor.unavailable_entities'
-        attribute: 'entities'
+
+  - type: 'markdown'
+    title: 'Unavailable Devices'
+    show_empty: false
+    content: |-
+      {% for device, entities in (state_attr('sensor.unavailable_devices', 'devices') or {}).items() -%}
+      - [{{ device_name(device) }}](/config/devices/device/{{ device }}) ({{ entities | count }} {{ (entities | count == 1) | iif('entity', 'entities') }})
+      {% endfor %}
 
   - type: 'custom:auto-entities'
     card:
@@ -252,6 +251,11 @@ cards:
     filter:
       include:
         - state: 'unavailable'
+          options: &entity_name_first
+            # Long names are cut off at the end, so the device comes last.
+            name:
+              - type: 'entity'
+              - type: 'device'
       exclude:
         - group: 'group.ignored_entities'
         - attributes:
@@ -267,6 +271,7 @@ cards:
     filter:
       include:
         - state: 'unknown'
+          options: *entity_name_first
       exclude:
         - domain: 'button'
         - entity_id: 'binary_sensor.*_phone_high_accuracy_mode'
@@ -312,7 +317,6 @@ cards:
             'hassio',
             'mobile_app',
             'mold_indicator',
-            'netgear_lte',
             'rpi_power',
             'speedtestdotnet',
             'sql',
@@ -338,6 +342,7 @@ cards:
         - entity_id: 'binary_sensor.external_*'
         - entity_id: 'binary_sensor.heat_alarm'
         - entity_id: 'binary_sensor.internal_*'
+        - entity_id: 'binary_sensor.night'
         - entity_id: 'binary_sensor.smoke_alarm'
         - entity_id: 'binary_sensor.zigbee2mqtt_*'
         - entity_id: 'light.downstairs'
@@ -400,6 +405,20 @@ cards:
         attribute: 'latest_version'
         name: 'Latest Version'
       - entity: 'update.hassos'
+
+  # The firmware entities of ESPHome devices are disabled by default.
+  - type: 'custom:auto-entities'
+    show_empty: false
+    card:
+      type: 'entities'
+      title: 'Firmware Updates'
+      show_header_toggle: false
+    filter:
+      include:
+        - entity_id: 'update.*_firmware'
+          state: 'on'
+    sort:
+      method: 'name'
 
   - type: 'entities'
     title: 'Snapshots'

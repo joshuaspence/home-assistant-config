@@ -1,0 +1,20 @@
+---
+alias: 'Lights Off After Power Cut'
+id: '721f7b56-a22c-4699-b7c8-0c31f5f7ba9b'
+triggers:
+  trigger: 'homeassistant'
+  event: 'start'
+actions:
+  # Give the phones, Zigbee2MQTT and the lights time to reconnect.
+  - delay: '00:30:00'
+  - condition: 'state'
+    entity_id: 'group.family'
+    state: 'not_home'
+  # Somebody may be home even if their phone hasn't reported yet.
+  - condition: 'state'
+    entity_id: 'binary_sensor.internal_occupancy'
+    state: 'off'
+    for: '00:15:00'
+  - action: 'light.turn_off'
+    entity_id: 'all'
+mode: 'single'

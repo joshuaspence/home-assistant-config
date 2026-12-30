@@ -13,8 +13,12 @@ cards:
         name: 'HDD 1'
       - entity: 'binary_sensor.unvr_hdd_2'
         name: 'HDD 2'
-      - entity: 'sensor.unvr_recording_capacity'
+      - type: 'custom:template-entity-row'
+        entity: 'sensor.unvr_recording_capacity'
         name: 'Recording Capacity'
+        state: >-
+          {% set capacity = states('sensor.unvr_recording_capacity') %}
+          {{ (capacity | float / 86400) | round ~ ' days' if capacity | is_number else capacity }}
       - entity: 'sensor.unvr_storage_utilization'
         name: 'Storage Utilization'
       - entity: 'sensor.unvr_uptime'

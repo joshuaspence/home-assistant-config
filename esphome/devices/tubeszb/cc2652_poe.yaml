@@ -67,6 +67,13 @@ button:
     disabled_by_default: true
     entity_category: 'config'
     on_press:
+      # Release the bootloader pin first, or the module starts the bootloader.
+      - if:
+          condition:
+            script.is_running: 'firmware_update_mode'
+          then:
+            - script.stop: 'firmware_update_mode'
+            - switch.turn_off: 'zBSL'
       - switch.turn_on: 'zRST_gpio'
       - delay: '15ms'
       - switch.turn_off: 'zRST_gpio'

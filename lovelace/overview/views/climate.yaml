@@ -5,6 +5,8 @@ path: 'climate'
 cards:
   - type: 'thermostat'
     entity: 'climate.aircon'
+    features:
+      - type: 'climate-hvac-modes'
 
   - type: 'entities'
     title: 'Downstairs'
@@ -81,6 +83,7 @@ cards:
     cards:
       - type: 'weather-forecast'
         entity: 'weather.home'
+        forecast_type: 'daily'
       - type: 'entities'
         entities:
           - entity: 'sensor.inside_temperature'
@@ -198,8 +201,10 @@ cards:
             name: 'Attic'
           - entity: 'sensor.outside_temperature'
             name: 'Outside'
-          - entity: 'fan.attic'
-            name: 'Attic Fan'
+          - entity: 'fan.attic_east'
+            name: 'Attic East Fan'
+          - entity: 'fan.attic_west'
+            name: 'Attic West Fan'
           - entity: 'fan.rooftop_east'
             name: 'Rooftop East Fan'
 
