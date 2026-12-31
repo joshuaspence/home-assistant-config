@@ -21,7 +21,7 @@ jobs:
     container:
       image: 'esphome/esphome:${{ matrix.version }}'
     steps:
-      - uses: 'actions/checkout@v4'
+      - uses: 'actions/checkout@v7'
       - uses: 'canastro/copy-action@0.0.2'
         with:
           source: '.github/stubs/esphome_secrets.yaml'
@@ -41,7 +41,7 @@ jobs:
     container:
       image: 'ghcr.io/home-assistant/home-assistant:${{ matrix.version }}'
     steps:
-      - uses: 'actions/checkout@v4'
+      - uses: 'actions/checkout@v7'
       - run: 'cp .github/stubs/hass_secrets.yaml secrets.yaml'
       # `check_config` also exits with 0 if it had to drop an automation, a script or a template entity. Such problems are
       # only logged, so fail if there are any errors in the log.
