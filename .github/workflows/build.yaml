@@ -1,10 +1,20 @@
 ---
 name: 'Build'
 on:
-  pull_request: {}
+  # Compiling takes a long time, so only do it if something changed that affects the firmware. These filters don't apply to
+  # `Nightly`, which also catches problems with new versions of ESPHome.
+  pull_request:
+    paths:
+      - '.github/stubs/esphome_secrets.yaml'
+      - '.github/workflows/build.yaml'
+      - 'esphome/**'
   push:
     branches:
       - 'master'
+    paths:
+      - '.github/stubs/esphome_secrets.yaml'
+      - '.github/workflows/build.yaml'
+      - 'esphome/**'
   workflow_call: {}
   workflow_dispatch: {}
 jobs:
