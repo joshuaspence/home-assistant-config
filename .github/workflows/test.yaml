@@ -8,6 +8,27 @@ on:
   workflow_call: {}
   workflow_dispatch: {}
 jobs:
+  # This workflow has to run for every commit, because branch protection requires its checks and Home Assistant only offers
+  # commits for which it passed. So it can't filter by path in its triggers like `Build` does.
+  changes:
+    if: '${{ github.event_name == ''pull_request'' || github.event_name == ''push'' }}'
+    runs-on: 'ubuntu-latest'
+    outputs:
+      esphome: '${{ steps.esphome.outputs.changed }}'
+    steps:
+      - uses: 'actions/checkout@v7'
+        with:
+          fetch-depth: 2
+      # For a pull request, this is the merge commit, so its first parent is `master`. Pull requests are squashed, so a push to
+      # `master` has only one commit.
+      - id: 'esphome'
+        run: |
+          if git diff --quiet HEAD^ HEAD -- esphome .github/stubs/esphome_secrets.yaml; then
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+
   deploy:
     runs-on: 'ubuntu-latest'
     steps:
@@ -18,7 +39,27 @@ jobs:
           docker run --rm --volume "$PWD/apps/deploy/tests:/tests:ro" --env DEPLOY_PATH=/ --env PYTHONDONTWRITEBYTECODE=1
           deploy python3 -m unittest discover --start-directory /tests
 
+  # Branch protection requires `esphome (latest)`. If a job is skipped, its check counts as passed, but its matrix isn't
+  # expanded, so the check of a matrix job would be missing. That's why this version has its own job.
   esphome:
+    name: 'esphome (latest)'
+    needs: 'changes'
+    # This also runs if `changes` was skipped or failed.
+    if: '${{ !cancelled() && needs.changes.outputs.esphome != ''false'' }}'
+    runs-on: 'ubuntu-latest'
+    container:
+      image: 'esphome/esphome:latest'
+    steps: &esphome-steps
+      - uses: 'actions/checkout@v7'
+      - uses: 'canastro/copy-action@0.0.2'
+        with:
+          source: '.github/stubs/esphome_secrets.yaml'
+          target: 'esphome/secrets.yaml'
+      - run: 'esphome config esphome/*.yaml'
+
+  esphome-prerelease:
+    needs: 'changes'
+    if: '${{ !cancelled() && needs.changes.outputs.esphome != ''false'' }}'
     runs-on: 'ubuntu-latest'
     strategy:
       fail-fast: false
@@ -26,17 +67,10 @@ jobs:
         version:
           - 'dev'
           - 'beta'
-          - 'latest'
-    continue-on-error: '${{ matrix.version != ''latest'' }}'
+    continue-on-error: true
     container:
       image: 'esphome/esphome:${{ matrix.version }}'
-    steps:
-      - uses: 'actions/checkout@v7'
-      - uses: 'canastro/copy-action@0.0.2'
-        with:
-          source: '.github/stubs/esphome_secrets.yaml'
-          target: 'esphome/secrets.yaml'
-      - run: 'esphome config esphome/*.yaml'
+    steps: *esphome-steps
 
   home-assistant:
     runs-on: 'ubuntu-latest'
