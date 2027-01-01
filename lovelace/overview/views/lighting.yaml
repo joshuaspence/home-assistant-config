@@ -184,6 +184,15 @@ cards:
       - type: 'custom:fold-entity-row'
         head:
           type: 'section'
+          label: 'Dimmer Switches'
+        entities:
+          - entity: 'automation.bedroom_1_dimmer_switch'
+            name: 'Bedroom 1'
+          - entity: 'automation.bedroom_2_dimmer_switch'
+            name: 'Bedroom 2'
+      - type: 'custom:fold-entity-row'
+        head:
+          type: 'section'
           label: 'Door Lights'
         entities:
           - entity: 'automation.attic_door_lights'
@@ -205,6 +214,8 @@ cards:
             name: 'Dining Room'
           - entity: 'automation.east_side_yard_motion_lights'
             name: 'East Side Yard'
+          - entity: 'automation.front_patio_motion_lights'
+            name: 'Front Patio'
           - entity: 'automation.front_yard_motion_lights'
             name: 'Front Yard'
           - entity: 'automation.kitchen_motion_lights'
@@ -226,8 +237,12 @@ cards:
             name: 'bathroom_shelly_1'
           - entity: 'automation.bathroom_shelly_2_buttons'
             name: 'bathroom_shelly_2'
+          - entity: 'automation.bedroom_2_shelly_buttons'
+            name: 'bedroom_2_shelly'
           - entity: 'automation.dining_room_shelly_buttons'
             name: 'dining_room_shelly'
+          - entity: 'automation.hallway_east_shelly_buttons'
+            name: 'hallway_east_shelly'
           - entity: 'automation.hallway_west_shelly_buttons'
             name: 'hallway_west_shelly'
           - entity: 'automation.kitchen_north_shelly_buttons'
