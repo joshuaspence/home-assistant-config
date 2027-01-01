@@ -57,8 +57,9 @@ template:
       - trigger: 'event'
         event_type: 'deploy_finished'
     binary_sensor:
-      name: 'Deploy Running'
-      unique_id: '1b5c0cd5-f4a6-42ae-89d2-195b6894107e'
+      # Home Assistant has its own 'Deploy Running' sensor for the app, so this needs another name.
+      name: 'Configuration Deploy Running'
+      unique_id: 'aefd5ad3-5c86-439a-afae-acf60129fb34'
       device_class: 'running'
       state: '{{ trigger.id == "started" }}'
       auto_off: 1800
@@ -84,7 +85,7 @@ template:
       release_summary: '{{ state_attr("sensor.configuration_tested_commit", "message") }}'
       release_url: >-
         https://github.com/joshuaspence/home-assistant-config/compare/{{ states('sensor.configuration_deployed_commit') }}...{{ states('sensor.configuration_tested_commit') }}
-      in_progress: '{{ is_state("binary_sensor.deploy_running", "on") }}'
+      in_progress: '{{ is_state("binary_sensor.configuration_deploy_running", "on") }}'
       install:
         action: 'script.deploy_configuration'
       availability: '{{ state_attr("sensor.configuration_deployed_commit", "timestamp") is not none }}'
