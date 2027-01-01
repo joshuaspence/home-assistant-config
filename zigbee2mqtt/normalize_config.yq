@@ -1,0 +1,3 @@
+del(.mqtt.server, .mqtt.user, .mqtt.password, .frontend.enabled, .frontend.port)
+| del((.mqtt, .frontend) | select(length == 0))
+| (.. | select(tag == "!!str" and (test("\n") | not))) style = "single"
