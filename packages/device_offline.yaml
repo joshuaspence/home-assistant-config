@@ -31,12 +31,20 @@ template:
           list
         %}
 
+        {# Smoke detectors with firmware 5 no longer report motion, so their occupancy sensor is always `unavailable`. #}
+        {% set smoke_detector_occupancy =
+          integration_entities('nest_protect') | expand |
+          selectattr('attributes.device_class', 'eq', 'occupancy') |
+          map(attribute='entity_id') | list
+        %}
+
         {% set unavailable =
           states |
           selectattr('state', 'eq', 'unavailable') |
           rejectattr('domain', 'in', ['group', 'update']) |
           rejectattr('entity_id', 'in', integration_entities('group')) |
           rejectattr('entity_id', 'in', living_room_tv) |
+          rejectattr('entity_id', 'in', smoke_detector_occupancy) |
           rejectattr('entity_id', 'in', state_attr('group.ignored_entities', 'entity_id')) |
           list + smoke_detectors
         %}
