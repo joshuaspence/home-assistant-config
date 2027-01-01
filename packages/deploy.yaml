@@ -1,0 +1,163 @@
+---
+# The app in `apps/deploy` does the actual work.
+input_boolean:
+  # The app reads this and turns it off again.
+  deploy_set_aside:
+    name: 'Deploy: Set Local Edits Aside'
+    icon: 'mdi:source-branch'
+
+rest_command:
+  # The latest commit on `master` that passed the tests.
+  get_tested_commit:
+    url: >-
+      https://api.github.com/repos/joshuaspence/home-assistant-config/actions/workflows/test.yaml/runs?branch=master&event=push&status=success&per_page=1
+
+command_line:
+  - sensor:
+      name: 'Configuration Deployed Commit'
+      unique_id: 'a4f6fdf4-c7ff-4907-a899-6f5c21c8188b'
+      command: >-
+        git -c safe.directory=/config -C /config log -1 --format='{"commit": "%H", "timestamp": "%cI"}'
+      value_template: '{{ value_json.commit }}'
+      json_attributes:
+        - 'timestamp'
+      icon: 'mdi:source-commit'
+      scan_interval: 300
+
+template:
+  # This keeps its state if GitHub can't be reached and when Home Assistant restarts, so a commit is only announced once.
+  - triggers:
+      - trigger: 'homeassistant'
+        event: 'start'
+      - trigger: 'time_pattern'
+        minutes: '/5'
+    actions:
+      action: 'rest_command.get_tested_commit'
+      response_variable: 'response'
+      continue_on_error: true
+    sensor:
+      name: 'Configuration Tested Commit'
+      unique_id: '166a9755-b883-467c-b376-d94aee90cddb'
+      state: >-
+        {% set runs = response.content.workflow_runs if (response | default({})).status | default == 200 else [] %}
+        {{ runs[0].head_sha if runs else this.state }}
+      attributes:
+        timestamp: >-
+          {% set runs = response.content.workflow_runs if (response | default({})).status | default == 200 else [] %}
+          {{ runs[0].head_commit.timestamp if runs else this.attributes.timestamp | default(none) }}
+        message: >-
+          {% set runs = response.content.workflow_runs if (response | default({})).status | default == 200 else [] %}
+          {{ (runs[0].head_commit.message.splitlines() | first) if runs else this.attributes.message | default(none) }}
+      icon: 'mdi:source-commit-end'
+
+  - triggers:
+      - trigger: 'event'
+        event_type: 'deploy_started'
+        id: 'started'
+      - trigger: 'event'
+        event_type: 'deploy_finished'
+    binary_sensor:
+      name: 'Deploy Running'
+      unique_id: '1b5c0cd5-f4a6-42ae-89d2-195b6894107e'
+      device_class: 'running'
+      state: '{{ trigger.id == "started" }}'
+      auto_off: 1800
+
+  - update:
+      name: 'Configuration'
+      unique_id: 'fb826545-15aa-48fa-9a61-a3de6e80134c'
+      title: 'Home Assistant Configuration'
+      # A date and a commit ID together can't be mistaken for a version number, so Home Assistant offers every other commit.
+      installed_version: >-
+        {% set deployed = 'sensor.configuration_deployed_commit' %}
+        {{ as_timestamp(state_attr(deployed, 'timestamp')) | timestamp_custom('%Y-%m-%d') }} ({{ states(deployed)[:7] }})
+      # The deployed commit is newer after a pull by hand, until the tests have passed.
+      latest_version: >-
+        {% set deployed = 'sensor.configuration_deployed_commit' %}
+        {% set tested = 'sensor.configuration_tested_commit' %}
+        {% set newer =
+          states(tested) != states(deployed) and
+          as_timestamp(state_attr(tested, 'timestamp'), 0) > as_timestamp(state_attr(deployed, 'timestamp'))
+        %}
+        {% set commit = newer | iif(tested, deployed) %}
+        {{ as_timestamp(state_attr(commit, 'timestamp')) | timestamp_custom('%Y-%m-%d') }} ({{ states(commit)[:7] }})
+      release_summary: '{{ state_attr("sensor.configuration_tested_commit", "message") }}'
+      release_url: >-
+        https://github.com/joshuaspence/home-assistant-config/compare/{{ states('sensor.configuration_deployed_commit') }}...{{ states('sensor.configuration_tested_commit') }}
+      in_progress: '{{ is_state("binary_sensor.deploy_running", "on") }}'
+      install:
+        action: 'script.deploy_configuration'
+      availability: '{{ state_attr("sensor.configuration_deployed_commit", "timestamp") is not none }}'
+
+script:
+  deploy_configuration:
+    alias: 'Deploy Configuration'
+    description: 'Start the Deploy app, which sends a notification when it is done.'
+    icon: 'mdi:rocket-launch'
+    fields:
+      set_aside:
+        name: 'Set Local Edits Aside'
+        description: 'Move local edits that are in the way to a branch.'
+        selector:
+          boolean: null
+    sequence:
+      - action: 'input_boolean.turn_{{ set_aside | default(false) | iif("on", "off") }}'
+        target:
+          entity_id: 'input_boolean.deploy_set_aside'
+      - action: 'hassio.app_start'
+        data:
+          app: '92c48514_deploy'
+
+automation:
+  - id: '4ed2f8a5-3165-4f58-86fc-def20680bf85'
+    alias: 'Deploy Available'
+    triggers:
+      trigger: 'state'
+      entity_id: 'sensor.configuration_tested_commit'
+      not_from:
+        - 'unavailable'
+        - 'unknown'
+    conditions:
+      condition: 'template'
+      value_template: '{{ trigger.from_state is not none }}'
+    actions:
+      # The update entity changes a little later than the sensor.
+      - wait_template: '{{ is_state("update.configuration", "on") }}'
+        timeout: 60
+        continue_on_timeout: false
+      - action: 'script.mobile_app_notify'
+        data:
+          target: 'josh_phone'
+          title: 'Configuration Update'
+          message: '{{ trigger.to_state.attributes.message }}'
+          tag: 'deploy-available'
+          url: 'entityId:update.configuration'
+    mode: 'restart'
+
+  - id: 'b7cc7a68-8b66-4491-a5e5-42ef52ad1b99'
+    alias: 'Deploy Finished'
+    triggers:
+      trigger: 'event'
+      event_type: 'deploy_finished'
+    actions:
+      - action: 'homeassistant.update_entity'
+        data:
+          entity_id: 'sensor.configuration_deployed_commit'
+      - condition: 'template'
+        value_template: '{{ trigger.event.data.success }}'
+      - action: 'script.mobile_app_clear_notification'
+        data:
+          target: 'josh_phone'
+          tag: 'deploy-available'
+
+  - id: '557fb6bd-0d0e-48bd-bdc3-96653a8cc11c'
+    alias: 'Deploy Set Aside'
+    triggers:
+      trigger: 'event'
+      event_type: 'mobile_app_notification_action'
+      event_data:
+        action: 'DEPLOY_SET_ASIDE'
+    actions:
+      action: 'script.deploy_configuration'
+      data:
+        set_aside: true
