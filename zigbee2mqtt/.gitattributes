@@ -10,4 +10,5 @@
 # `git status` can still list the file as modified if `git diff` is empty, because Git compares the size of the file
 # first. `git add` fixes that without staging anything.
 /configuration.yaml filter=zigbee2mqtt
+
 /secret.yaml diff=git-crypt filter=git-crypt

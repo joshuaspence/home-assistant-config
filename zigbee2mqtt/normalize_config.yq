@@ -1,3 +1,9 @@
+# Remove the settings that the add-on passes as environment variables (`ZIGBEE2MQTT_CONFIG_*`). Zigbee2MQTT applies these
+# whenever it writes the file, so the values in the file are never used.
 del(.mqtt.server, .mqtt.user, .mqtt.password, .frontend.enabled, .frontend.port)
+
+# Remove the sections that are empty now.
 | del((.mqtt, .frontend) | select(length == 0))
+
+# Put strings in single quotes, except for those that have multiple lines.
 | (.. | select(tag == "!!str" and (test("\n") | not))) style = "single"
