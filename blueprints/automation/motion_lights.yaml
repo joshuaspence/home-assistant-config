@@ -28,6 +28,12 @@ blueprint:
         entity:
           domain: 'light'
           multiple: true
+    light_data:
+      name: 'Light Data'
+      description: 'Data for `light.turn_on`, for example the brightness.'
+      default: {}
+      selector:
+        object: null
 
     illuminance_sensor:
       name: 'Illuminance Sensor'
@@ -44,7 +50,7 @@ blueprint:
           min: 0
           max: 1000
           step: 10
-          unit_of_measurement: 'lux'
+          unit_of_measurement: 'lx'
 
     off_delay:
       name: 'Off Delay'
@@ -61,22 +67,73 @@ triggers:
   from: 'off'
   to: 'on'
 
-conditions:
-  - condition: 'numeric_state'
-    entity_id: !input 'illuminance_sensor'
-    below: !input 'illuminance_threshold'
+# If a target light is already on then it must've been turned on manually, so
+# leave it alone.
+variables:
+  light_target: !input 'light_target'
+  lights: '{{ [light_target] | flatten | reject("is_state", "on") | list }}'
 
-  # If the target lights are already on then they must've been turned on manually.
-  #
+conditions:
+  - or:
+      - condition: 'numeric_state'
+        entity_id: !input 'illuminance_sensor'
+        below: !input 'illuminance_threshold'
+
+      # Don't leave anyone in the dark because the illuminance sensor is broken.
+      - condition: 'state'
+        entity_id: !input 'illuminance_sensor'
+        state:
+          - 'unavailable'
+          - 'unknown'
+
   # TODO: Add a `force_on` input parameter to bypass this check.
-  - not:
-      condition: 'state'
-      entity_id: !input 'light_target'
-      state: 'on'
+  - condition: 'template'
+    value_template: '{{ lights | count > 0 }}'
 
 actions:
+  # After a restart, `automations/motion_lights_restart.yaml` starts this. Turn off the lights that are still
+  # on once nobody has been there for `off_delay`.
+  - if: '{{ restart is defined }}'
+    then:
+      - if:
+          condition: 'state'
+          entity_id: !input 'light_target'
+          match: 'any'
+          state: 'on'
+        then:
+          - repeat:
+              sequence:
+                - wait_for_trigger:
+                    - trigger: 'state'
+                      entity_id: !input 'trigger_sensor'
+                      to: null
+                    - trigger: 'state'
+                      entity_id: !input 'light_target'
+                      to: 'off'
+                  timeout: !input 'off_delay'
+              until:
+                or:
+                  - and:
+                      - '{{ wait.trigger is none }}'
+                      - not:
+                          condition: 'state'
+                          entity_id: !input 'trigger_sensor'
+                          match: 'any'
+                          state: 'on'
+
+                  # Somebody has turned them off.
+                  - not:
+                      condition: 'state'
+                      entity_id: !input 'light_target'
+                      match: 'any'
+                      state: 'on'
+          - action: 'light.turn_off'
+            entity_id: !input 'light_target'
+      - stop: 'There is nothing else to do after a restart.'
   - action: 'light.turn_on'
-    entity_id: !input 'light_target'
+    target:
+      entity_id: '{{ lights }}'
+    data: !input 'light_data'
   - wait_for_trigger:
       # All sensors have been off for `off_delay`. Sensors that were already on before the lights
       # were turned on don't count, e.g. a door that has been open since the afternoon.
@@ -92,7 +149,8 @@ actions:
         entity_id: !input 'light_target'
         to: 'off'
   - action: 'light.turn_off'
-    entity_id: !input 'light_target'
+    target:
+      entity_id: '{{ lights }}'
 
 mode: 'single'
 max_exceeded: 'silent'

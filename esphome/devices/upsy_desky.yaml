@@ -73,6 +73,68 @@ output:
     id: 'button_m'
     inverted: true
 
+script:
+  # Up and down together are the code for preset 1, so make sure that both are
+  # released before moving the desk.
+  - id: 'stop_desk'
+    mode: 'restart'
+    then:
+      - script.stop: 'move_desk'
+      - output.turn_off: 'desk_up'
+      - output.turn_off: 'desk_down'
+      - delay: '200ms'
+  - id: 'move_desk'
+    mode: 'restart'
+    parameters:
+      target: 'float'
+    then:
+      - output.turn_off: 'desk_up'
+      - output.turn_off: 'desk_down'
+      - delay: '200ms'
+
+      # The height is -1 until the desk has reported it.
+      - if:
+          condition:
+            lambda: |-
+              return id(desk_height)->get_last_read() <= 0;
+          then:
+            - button.press: 'wakeup'
+            - wait_until:
+                condition:
+                  lambda: |-
+                    return id(desk_height)->get_last_read() > 0;
+                timeout: '2s'
+      - if:
+          condition:
+            lambda: |-
+              return id(desk_height)->get_last_read() <= 0;
+          then:
+            - logger.log:
+                level: 'ERROR'
+                format: 'Not moving the desk because its height is unknown.'
+            - script.stop: 'move_desk'
+
+      - if:
+          condition:
+            lambda: |-
+              return id(desk_height)->get_last_read() > target;
+          then:
+            - output.turn_on: 'desk_down'
+            - wait_until:
+                condition:
+                  lambda: |-
+                    return id(desk_height)->get_last_read() <= target + 0.4;
+                timeout: '20s'
+          else:
+            - output.turn_on: 'desk_up'
+            - wait_until:
+                condition:
+                  lambda: |-
+                    return id(desk_height)->get_last_read() >= target - 0.4;
+                timeout: '20s'
+      - output.turn_off: 'desk_up'
+      - output.turn_off: 'desk_down'
+
 number:
   - platform: 'template'
     id: 'target_height'
@@ -86,35 +148,25 @@ number:
       return id(desk_height)->get_last_read();
     update_interval: 'never'
     set_action:
-      then:
-        if:
-          condition:
-            lambda: |-
-              return id(desk_height)->get_last_read() > x;
-          then:
-            - output.turn_on: 'desk_down'
-            - wait_until:
-                condition:
-                  lambda: |-
-                    return id(desk_height)->get_last_read() <= x + 0.4;
-                timeout: '20s'
-            - output.turn_off: 'desk_down'
-          else:
-            - output.turn_on: 'desk_up'
-            - wait_until:
-                condition:
-                  lambda: |-
-                    return id(desk_height)->get_last_read() >= x - 0.4;
-                timeout: '20s'
-            - output.turn_off: 'desk_up'
+      script.execute:
+        id: 'move_desk'
+        target: !lambda 'return x;'
 
 button:
+  - platform: 'template'
+    name: 'Stop'
+    icon: 'mdi:stop'
+    on_press:
+      script.execute: 'stop_desk'
+
   # Recall presets.
   - platform: 'template'
     id: 'recall_preset_1'
     name: 'Preset 1'
     icon: 'mdi:numeric-1-box'
     on_press:
+      - script.execute: 'stop_desk'
+      - script.wait: 'stop_desk'
       - output.turn_on: 'button_bit1'
       - output.turn_on: 'button_bit2'
       - delay: '1s'
@@ -125,6 +177,8 @@ button:
     name: 'Preset 2'
     icon: 'mdi:numeric-2-box'
     on_press:
+      - script.execute: 'stop_desk'
+      - script.wait: 'stop_desk'
       - output.turn_on: 'button_bit4'
       - delay: '100ms'
       - output.turn_off: 'button_bit4'
@@ -133,6 +187,8 @@ button:
     name: 'Preset 3'
     icon: 'mdi:numeric-3-box'
     on_press:
+      - script.execute: 'stop_desk'
+      - script.wait: 'stop_desk'
       - output.turn_on: 'button_bit2'
       - output.turn_on: 'button_bit4'
       - delay: '100ms'
@@ -143,6 +199,8 @@ button:
     name: 'Preset 4'
     icon: 'mdi:numeric-4-box'
     on_press:
+      - script.execute: 'stop_desk'
+      - script.wait: 'stop_desk'
       - output.turn_on: 'button_bit4'
       - output.turn_on: 'button_bit1'
       - delay: '100ms'

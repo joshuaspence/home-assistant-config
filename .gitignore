@@ -1,3 +1,6 @@
+# HA-MCP
+/.ha_mcp/
+
 # Home Assistant
 /.cache/
 /.cloud/

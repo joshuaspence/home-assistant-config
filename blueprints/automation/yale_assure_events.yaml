@@ -37,6 +37,9 @@ blueprint:
     auto_lock:
       name: 'Auto Lock'
       <<: *common_config
+    failed_unlock:
+      name: 'Failed Unlock'
+      <<: *common_config
 
 trigger_variables:
   device_friendly_name: !input 'lock'
@@ -58,6 +61,8 @@ actions:
   - choose:
       - conditions: '{{ source == "keypad" and action == "unlock" }}'
         sequence: !input 'keypad_unlock'
+      - conditions: '{{ action in ["unlock_failure_invalid_pin_or_id", "unlock_failure_invalid_schedule"] }}'
+        sequence: !input 'failed_unlock'
       - conditions: '{{ source == "manual" and action == "auto_lock" and user == 65535 }}'
         sequence: !input 'auto_lock'
       - conditions: '{{ source == "manual" and action == "manual_lock" and user == 65535 }}'
