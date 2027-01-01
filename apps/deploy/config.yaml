@@ -1,6 +1,6 @@
 ---
 name: 'Deploy'
-version: '1.1.0'
+version: '1.2.0'
 slug: 'deploy'
 description: 'Deploy the configuration from GitHub, and go back to the previous version if that fails'
 url: 'https://github.com/joshuaspence/home-assistant-config/tree/master/apps/deploy'

@@ -21,9 +21,9 @@ There is nothing to configure.
 1. It reads from `sensor.configuration_tested_commit` which commit to deploy. Home Assistant only offers commits that passed the tests.
 2. It changes the files and checks the configuration.
 3. It applies the changes:
-   - It **reloads** automations, scenes and scripts if only these or their blueprints changed.
+   - It **reloads** automations, scenes and scripts if only these or their blueprints changed. The same goes for packages if only these parts of them changed: `automation`, `command_line`, `input_boolean`, `rest_command`, `scene`, `script` and `template`.
    - It does **nothing** for dashboards, ESPHome, Zigbee2MQTT and Frigate. Reload the page to see changes to a dashboard.
-   - It **restarts** Home Assistant for everything else.
+   - It **restarts** Home Assistant for everything else. The log shows which files and which parts of a package made that necessary.
 4. It sends a notification with the result and with what's left to do by hand, such as the ESPHome devices to flash.
 
 It goes back to the previous files if the configuration isn't valid, if a reload fails, or if Home Assistant isn't running normally within 10 minutes after a restart. In the last case, it also restarts Home Assistant once more.
