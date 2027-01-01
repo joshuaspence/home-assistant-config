@@ -18,7 +18,8 @@ on:
   workflow_call: {}
   workflow_dispatch: {}
 jobs:
-  esphome:
+  # Branch protection identifies checks by the name of the job, so this can't have the same name as a job in `Test`.
+  firmware:
     runs-on: 'ubuntu-latest'
     strategy:
       fail-fast: false
