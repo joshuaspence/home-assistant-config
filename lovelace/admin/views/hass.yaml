@@ -236,11 +236,11 @@ cards:
     entities:
       - type: 'section'
         label: 'ESPHome'
-      - entity: 'binary_sensor.esphome_running'
+      - entity: 'binary_sensor.esphome_addon_running'
         name: 'Running'
-      - entity: 'sensor.esphome_cpu'
+      - entity: 'sensor.esphome_addon_cpu_percent'
         name: 'CPU'
-      - entity: 'sensor.esphome_memory'
+      - entity: 'sensor.esphome_addon_memory_percent'
         name: 'Memory'
 
       - type: 'section'
@@ -261,9 +261,9 @@ cards:
         label: 'Mosquitto'
       - entity: 'binary_sensor.mosquitto_addon_running'
         name: 'Running'
-      - entity: 'sensor.mosquitto_addon_cpu'
+      - entity: 'sensor.mosquitto_addon_cpu_percent'
         name: 'CPU'
-      - entity: 'sensor.mosquitto_addon_memory'
+      - entity: 'sensor.mosquitto_addon_memory_percent'
         name: 'Memory'
 
       - type: 'section'
@@ -288,9 +288,9 @@ cards:
         label: 'Zigbee2MQTT'
       - entity: 'binary_sensor.zigbee2mqtt_addon_running'
         name: 'Running'
-      - entity: 'sensor.zigbee2mqtt_addon_cpu'
+      - entity: 'sensor.zigbee2mqtt_addon_cpu_percent'
         name: 'CPU'
-      - entity: 'sensor.zigbee2mqtt_addon_memory'
+      - entity: 'sensor.zigbee2mqtt_addon_memory_percent'
         name: 'Memory'
 
   - !include '../cards/entity_counts.yaml'
