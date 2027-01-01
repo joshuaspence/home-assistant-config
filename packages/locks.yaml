@@ -17,14 +17,11 @@ automation:
         keypad_unlock:
           - variables: &variables
               users:
-                - 'josh'
-                - 'lily'
+                0: 'master code'
+                1: 'josh'
+                2: 'lily'
               friendly_name: >-
-                {% if user == 1 %}
-                  master code
-                {% else %}
-                  {{ state_attr('person.' ~ users[user - 2], 'friendly_name') }}
-                {% endif %}
+                {{ state_attr('person.' ~ users.get(user), 'friendly_name') | default(users.get(user, 'user ' ~ user), true) }}
           - action: 'logbook.log'
             data:
               message: 'was unlocked by {{ friendly_name }}'
