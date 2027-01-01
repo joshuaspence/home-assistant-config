@@ -28,4 +28,3 @@ wifi:
   networks:
     - ssid: !secret 'wifi.ssid'
       password: !secret 'wifi.password'
-      hidden: true
