@@ -1,0 +1,24 @@
+---
+id: '90bdc35e-2f26-4030-8db3-5da5b742c1a3'
+alias: 'Reset Brightness'
+
+# `scene.bed_time` dims these lights and the bulbs remember that the next time they are turned on.
+triggers:
+  trigger: 'state'
+  entity_id:
+    - 'light.hallway_east'
+    - 'light.hallway_west'
+    - 'light.toilet'
+  from: 'off'
+  to: 'on'
+conditions:
+  - '{{ as_timestamp(states("scene.day_time"), 0) > as_timestamp(states("scene.bed_time"), 0) }}'
+  - '{{ trigger.to_state.attributes.brightness | int(255) < 50 }}'
+actions:
+  - action: 'light.turn_on'
+    target:
+      entity_id: '{{ trigger.entity_id }}'
+    data:
+      brightness: 255
+      transition: 1
+mode: 'parallel'

@@ -1,8 +1,3 @@
-# HACS
-/custom_components/** linguist-vendored
-/themes/** linguist-vendored
-/www/community/** linguist-vendored
-
 # Frigate
 /frigate.yaml diff=git-crypt filter=git-crypt
 

@@ -21,9 +21,17 @@ automation:
       parallel:
         - action: 'notify.notify'
           data:
+            title: 'Alarm'
             message: 'The alarm has been triggered!'
+            data:
+              channel: 'alarm_stream'
+              clickAction: 'entityId:alarm_control_panel.alarm'
+              priority: 'high'
         - action: 'light.turn_on'
-          entity_id: 'all'
+          target:
+            # All lights except the heat lamp.
+            entity_id: >-
+              {{ states.light | map(attribute='entity_id') | reject('eq', 'light.bathroom_heat') | list }}
 
     trace:
       stored_traces: 20

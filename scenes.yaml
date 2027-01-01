@@ -5,9 +5,6 @@
   entities:
     light.hallway: 'on'
     light.outside_wall: 'on'
-    light.toilet:
-      brightness: 255
-      state: 'on'
 
 - id: '5c513bb8-bd41-4229-bcc0-e60d63e68970'
   name: 'Bedroom 1 - Awake'
@@ -50,12 +47,12 @@
   icon: 'mdi:bed'
   entities:
     fan.homelab: 'on'
-    light.bathroom: 'off'
     light.dining_room: 'off'
     light.hallway:
       brightness: 25
       state: 'on'
     light.kitchen: 'off'
+    light.kitchen_cupboards: 'off'
     light.laundry: 'off'
     light.living_room: 'off'
     light.office: 'off'
@@ -76,31 +73,3 @@
     light.toilet: 'off'
     switch.aircon_downstairs: 'on'
     switch.aircon_upstairs: 'on'
-
-- id: '74e0b212-575b-4ead-8ebf-0a599ae8c0c5'
-  name: 'Dim'
-  icon: 'mdi:brightness-4'
-  entities:
-    light.bathroom_main:
-      brightness: 100
-      state: 'on'
-    light.bathroom_mirror:
-      state: 'off'
-    light.bedroom_1:
-      brightness: 100
-      state: 'on'
-    light.bedroom_2:
-      brightness: 100
-      state: 'on'
-    light.dining_room:
-      brightness: 100
-      state: 'on'
-    light.hallway:
-      brightness: 100
-      state: 'on'
-    light.living_room:
-      brightness: 100
-      state: 'on'
-    light.kitchen_main:
-      brightness: 100
-      state: 'on'

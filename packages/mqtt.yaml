@@ -5,7 +5,7 @@ mqtt:
     # TODO: Ensure these sensors don't blow out the database.
     - name: 'Mosquitto Connections'
       unique_id: '1cc70a74-7a5a-4bed-892c-2325fa441ec2'
-      state_topic: '$SYS/broker/load/connections/1min'
+      state_topic: '$SYS/broker/clients/connected'
     - name: 'Mosquitto Retained Messages'
       unique_id: '2dd6ab68-6fc4-42e6-991c-1beffa7e9ab1'
       state_topic: '$SYS/broker/retained messages/count'
@@ -30,21 +30,12 @@ mqtt:
       payload_on: 'online'
       payload_off: 'offline'
       value_template: '{{ value_json.state }}'
-    - state_topic: 'zigbee2mqtt/bridge/response/health_check'
-      value_template: '{{ value_json.status }}'
+      device_class: 'connectivity'
+    # Zigbee2MQTT sends this every 10 minutes and the broker keeps the last message,
+    # so old messages do not count.
+    - state_topic: 'zigbee2mqtt/bridge/health'
+      value_template: '{{ (now().timestamp() - value_json.response_time / 1000 < 1500) | iif("ON", "OFF") }}'
       name: 'Zigbee2MQTT Health Check'
       unique_id: '7db2a103-3839-4e50-900b-11e47ca162a8'
-      payload_on: 'ok'
-
-automation:
-  - alias: 'Zigbee2MQTT Health Check'
-    id: 'e6dc7aa0-14e9-4750-80a0-cb05da0c459c'
-    triggers:
-      trigger: 'time_pattern'
-      minutes: '*'
-    actions:
-      action: 'mqtt.publish'
-      data:
-        topic: 'zigbee2mqtt/bridge/request/health_check'
-    trace:
-      stored_traces: 0
+      device_class: 'connectivity'
+      off_delay: 1500

@@ -5,6 +5,8 @@ path: 'climate'
 cards:
   - type: 'thermostat'
     entity: 'climate.aircon'
+    features:
+      - type: 'climate-hvac-modes'
 
   - type: 'entities'
     title: 'Downstairs'
@@ -71,6 +73,8 @@ cards:
         name: 'Bedroom 1'
       - entity: 'sensor.bedroom_2_humidity'
         name: 'Bedroom 2'
+      - entity: 'sensor.hallway_humidity'
+        name: 'Hallway'
       - entity: 'sensor.office_humidity'
         name: 'Office'
       - entity: 'sensor.toilet_humidity'
@@ -81,6 +85,7 @@ cards:
     cards:
       - type: 'weather-forecast'
         entity: 'weather.home'
+        forecast_type: 'daily'
       - type: 'entities'
         entities:
           - entity: 'sensor.inside_temperature'
@@ -150,13 +155,15 @@ cards:
             name: 'Bedroom 2'
           - entity: 'sensor.bedroom_2_wardrobe_humidity'
             name: 'Bedroom 2 Wardrobe'
+          - entity: 'sensor.hallway_humidity'
+            name: 'Hallway'
           - entity: 'sensor.office_humidity'
             name: 'Office'
           - entity: 'sensor.toilet_humidity'
             name: 'Toilet'
 
       - type: 'history-graph'
-        title: 'Outside Temperature'
+        title: 'Average Temperature'
         entities:
           - entity: 'sensor.downstairs_temperature'
             name: 'Downstairs'
@@ -167,7 +174,7 @@ cards:
           - entity: 'sensor.upstairs_temperature'
             name: 'Upstairs'
       - type: 'history-graph'
-        title: 'Outside Humidity'
+        title: 'Average Humidity'
         entities:
           - entity: 'sensor.downstairs_humidity'
             name: 'Downstairs'
@@ -198,8 +205,10 @@ cards:
             name: 'Attic'
           - entity: 'sensor.outside_temperature'
             name: 'Outside'
-          - entity: 'fan.attic'
-            name: 'Attic Fan'
+          - entity: 'fan.attic_east'
+            name: 'Attic East Fan'
+          - entity: 'fan.attic_west'
+            name: 'Attic West Fan'
           - entity: 'fan.rooftop_east'
             name: 'Rooftop East Fan'
 
@@ -241,7 +250,5 @@ cards:
             name: 'Basement'
           - entity: 'sensor.outside_humidity'
             name: 'Outside'
-          - entity: 'switch.basement_primary_dehumidifier'
-            name: 'Primary Dehumidifier'
-          - entity: 'switch.basement_secondary_dehumidifier'
-            name: 'Secondary Dehumidifier'
+          - entity: 'switch.basement_dehumidifier'
+            name: 'Dehumidifier'

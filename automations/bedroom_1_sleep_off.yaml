@@ -1,0 +1,19 @@
+---
+id: 'dba16676-d17a-4d7f-8b8f-b3c423808f6a'
+alias: 'Bedroom 1 Sleep Off'
+description: 'Stop the white noise from `scene.bedroom_1_sleep` when the bedroom light is turned on.'
+
+# A scene can't be turned off, so this has to be done by an automation. `scene.bedroom_1_awake` turns off the speaker
+# itself, which also works if the light is already on.
+triggers:
+  trigger: 'state'
+  entity_id: 'light.bedroom_1'
+  from: 'off'
+  to: 'on'
+conditions:
+  # Don't stop anything else that is playing.
+  - '{{ "/white_noise.mp3" in (state_attr("media_player.bedroom_1_speaker", "media_content_id") or "") }}'
+actions:
+  - action: 'media_player.turn_off'
+    target:
+      entity_id: 'media_player.bedroom_1_speaker'

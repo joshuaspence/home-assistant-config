@@ -1,0 +1,50 @@
+---
+id: '5a442202-9ca6-44a0-b5fa-878af298a9e0'
+alias: 'White Noise After Restart'
+
+# The speaker streams the white noise from Home Assistant. A restart interrupts the stream and makes its URL
+# invalid, so the speaker can't continue on its own.
+triggers:
+  trigger: 'homeassistant'
+  event: 'start'
+actions:
+  # Wait until the speaker has reconnected and reported what it is playing.
+  - wait_template: '{{ has_value("media_player.bedroom_1_speaker") }}'
+    timeout: 600
+    continue_on_timeout: false
+  - delay: 5
+
+  # `scene.bedroom_1_awake` and `automation.bedroom_1_sleep_off` stop the white noise. The light may also have been
+  # turned on during the restart.
+  - condition: 'template'
+    value_template: >-
+      {{
+        as_timestamp(states('scene.bedroom_1_sleep'), 0) > max(
+          as_timestamp(states('scene.bedroom_1_awake'), 0),
+          as_timestamp(state_attr('automation.bedroom_1_sleep_off', 'last_triggered'), 0)
+        ) and
+        not is_state('light.bedroom_1', 'on')
+      }}
+
+  # Don't interrupt anything else. The speaker may still be playing the white noise that it has buffered.
+  - condition: 'template'
+    value_template: >-
+      {{
+        states('media_player.bedroom_1_speaker') not in ['buffering', 'paused', 'playing'] or
+        'white_noise.mp3' in state_attr('media_player.bedroom_1_speaker', 'media_content_id') | default('', true)
+      }}
+
+  # After a reboot, the proxy may not accept connections yet.
+  - repeat:
+      sequence:
+        - action: 'media_player.play_media'
+          continue_on_error: true
+          target:
+            entity_id: 'media_player.bedroom_1_speaker'
+          data:
+            media_content_id: 'media-source://media_source/local/white_noise.mp3'
+            media_content_type: 'music'
+        - wait_template: '{{ is_state("media_player.bedroom_1_speaker", "playing") }}'
+          timeout: 30
+      until: '{{ wait.completed or repeat.index == 5 }}'
+mode: 'single'

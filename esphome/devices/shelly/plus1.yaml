@@ -30,13 +30,8 @@ packages:
       id: '1'
       pin: 'GPIO26'
 
-esphome:
-  platformio_options:
-    board_build.f_cpu: '160000000L'
-
 esp32:
+  cpu_frequency: '160MHZ'
   framework:
     sdkconfig_options:
-      CONFIG_ESP32_DEFAULT_CPU_FREQ_160: 'y'
-      CONFIG_ESP32_DEFAULT_CPU_FREQ_MHZ: '160'
       CONFIG_FREERTOS_UNICORE: 'y'

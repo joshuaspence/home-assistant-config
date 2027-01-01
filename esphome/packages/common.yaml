@@ -6,9 +6,10 @@ esphome:
   name: '${device_id}'
   friendly_name: '${device_name}'
   area: '${device_area}'
-  min_version: '2026.7.0'
+  min_version: '2026.11.0'
 
 api:
+  reboot_timeout: '12h'
   encryption:
     key: !secret 'api.encryption.key'
 
@@ -31,9 +32,6 @@ binary_sensor:
     name: 'Status'
 
 button:
-  - platform: 'shutdown'
-    name: 'Shutdown'
-    disabled_by_default: true
   - platform: 'safe_mode'
     name: 'Safe Mode'
     disabled_by_default: true
