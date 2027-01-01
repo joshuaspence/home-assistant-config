@@ -1,0 +1,565 @@
+"""Deploy the configuration from GitHub, and go back to the previous version if that fails.
+
+See `DOCS.md` for what it does and when it stops.
+"""
+
+from dataclasses import dataclass
+from datetime import datetime
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+
+ALARM = "alarm_control_panel.alarm"
+ALARM_BUSY = ("arming", "pending", "triggered")
+APP = "92c48514_deploy"
+BRANCH = "master"
+FINISHED_EVENT = "deploy_finished"
+NOTIFY_TARGET = "josh_phone"
+REPOSITORY = "https://github.com/joshuaspence/home-assistant-config.git"
+SET_ASIDE_ACTION = "DEPLOY_SET_ASIDE"
+SET_ASIDE_SWITCH = "input_boolean.deploy_set_aside"
+STARTED_EVENT = "deploy_started"
+TARGET_SENSOR = "sensor.configuration_tested_commit"
+
+# Files that Home Assistant can load again without a restart, with the domain to reload.
+RELOADABLE = (
+    ("automations/", "automation"),
+    ("automations.yaml", "automation"),
+    ("blueprints/automation/", "automation"),
+    ("blueprints/script/", "script"),
+    ("scenes.yaml", "scene"),
+    ("scripts.yaml", "script"),
+)
+
+# Dashboards are registered in this file, which is only read during startup.
+DASHBOARDS = "lovelace/dashboards.yaml"
+
+# Files that Home Assistant doesn't load during startup.
+UNUSED = (
+    ".",
+    "apps/",
+    "esphome/",
+    "frigate.yaml",
+    "lovelace/",
+    "repository.yaml",
+    "ui-lovelace.yaml",
+    "www/",
+    "zigbee2mqtt/",
+)
+
+
+class DeployError(Exception):
+    """Something that the user has to know about. Nothing was changed, or it was changed back."""
+
+    def __init__(self, message, title="Deploy Stopped", actions=None):
+        super().__init__(message)
+        self.title = title
+        self.actions = actions
+
+
+@dataclass
+class Settings:
+    """Everything that the tests need to change."""
+
+    config: Path = Path("/homeassistant")
+    repository: str = REPOSITORY
+    supervisor: str = "http://supervisor"
+    token: str = ""
+    poll_seconds: float = 5
+    startup_seconds: float = 600
+
+
+def log(message):
+    """Write a line to the log of the app."""
+    print(f"[{datetime.now():%H:%M:%S}] {message}", flush=True)
+
+
+class Api:
+    """The Supervisor, which also passes requests on to Home Assistant."""
+
+    def __init__(self, settings):
+        self.settings = settings
+
+    def request(self, method, path, data=None, timeout=60):
+        """Send a request and return the decoded response."""
+        request = urllib.request.Request(
+            self.settings.supervisor + path,
+            method=method,
+            data=None if data is None else json.dumps(data).encode(),
+            headers={
+                "Authorization": f"Bearer {self.settings.token}",
+                "Content-Type": "application/json",
+            },
+        )
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            body = response.read()
+        return json.loads(body) if body else None
+
+    def state(self, entity_id):
+        """Return the state of an entity, or `None` if it doesn't exist."""
+        try:
+            return self.request("GET", f"/core/api/states/{entity_id}")["state"]
+        except urllib.error.HTTPError as error:
+            if error.code == 404:
+                return None
+            raise
+
+    def action(self, name, data=None):
+        """Perform an action in Home Assistant."""
+        self.request("POST", f"/core/api/services/{name.replace('.', '/')}", data or {})
+
+    def event(self, name, data=None):
+        """Fire an event in Home Assistant."""
+        self.request("POST", f"/core/api/events/{name}", data or {})
+
+    def config_error(self):
+        """Check the configuration and return what's wrong with it, or `None` if it's valid."""
+        try:
+            self.request("POST", "/core/check", timeout=600)
+        except urllib.error.HTTPError as error:
+            return error.read().decode(errors="replace") or str(error)
+        return None
+
+    def restart(self):
+        """Restart Home Assistant and return whether it's running normally again."""
+        deadline = time.monotonic() + self.settings.startup_seconds
+        try:
+            # The Supervisor answers once Home Assistant has started.
+            self.request("POST", "/core/restart", timeout=self.settings.startup_seconds)
+        except urllib.error.HTTPError as error:
+            log(f"The restart failed: {error.read().decode(errors='replace')}")
+            return False
+        except OSError as error:
+            log(f"No answer from the Supervisor: {error}")
+
+        while time.monotonic() < deadline:
+            try:
+                config = self.request("GET", "/core/api/config", timeout=10)
+            except (OSError, ValueError):
+                config = {}
+            if config.get("recovery_mode") or config.get("safe_mode"):
+                log("Home Assistant started in recovery mode or safe mode")
+                return False
+            if config.get("state") == "RUNNING":
+                return True
+            time.sleep(self.settings.poll_seconds)
+        log("Home Assistant took too long to start")
+        return False
+
+
+class Repository:
+    """The checkout that Home Assistant runs from."""
+
+    def __init__(self, path):
+        self.path = Path(path)
+
+    def git(self, *args, env=None, stdin=None, check=True):
+        """Run git and return its output."""
+        result = subprocess.run(
+            [
+                "git",
+                "-c", "core.quotePath=false",
+                "-c", "gc.auto=0",
+                "-c", f"safe.directory={self.path}",
+                # The checkout may have been unlocked with a git-crypt at another path.
+                "-c", "filter.git-crypt.clean=git-crypt clean",
+                "-c", "filter.git-crypt.smudge=git-crypt smudge",
+                "-c", "filter.git-crypt.required=true",
+                *args,
+            ],
+            cwd=self.path,
+            env={
+                **os.environ,
+                "GIT_AUTHOR_NAME": "Home Assistant",
+                "GIT_AUTHOR_EMAIL": "homeassistant@localhost",
+                "GIT_COMMITTER_NAME": "Home Assistant",
+                "GIT_COMMITTER_EMAIL": "homeassistant@localhost",
+                "GIT_TERMINAL_PROMPT": "0",
+                **(env or {}),
+            },
+            input=stdin,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        if check and result.returncode:
+            error = result.stderr.decode(errors="replace").strip()
+            log(f"git {args[0]} failed: {error}")
+            raise DeployError(f"`git {args[0]}` failed.", title="Deploy Failed")
+        return result
+
+    def output(self, *args, **kwargs):
+        """Run git and return its output as text."""
+        return self.git(*args, **kwargs).stdout.decode().strip()
+
+    def paths(self, *args, **kwargs):
+        """Run git and return the paths in its output, which has to be separated by NULs."""
+        return [path for path in self.git(*args, **kwargs).stdout.decode().split("\0") if path]
+
+    def contains(self, commit, other):
+        """Return whether `other` is part of the history of `commit`."""
+        return self.git("merge-base", "--is-ancestor", other, commit, check=False).returncode == 0
+
+    def check_usable(self):
+        """Make sure that git can change the files before it starts to."""
+        if not shutil.which("git-crypt"):
+            raise DeployError("git-crypt isn't installed, so the secrets can't be decrypted.")
+        if not (self.path / ".git").is_dir():
+            raise DeployError("The configuration isn't a git checkout.")
+        if not (self.path / ".git/git-crypt/keys/default").is_file():
+            raise DeployError("The secrets are locked. Run `git-crypt unlock` first.")
+        branch = self.output("symbolic-ref", "--short", "--quiet", "HEAD", check=False)
+        if branch != BRANCH:
+            raise DeployError(f"The branch `{BRANCH}` isn't checked out.")
+
+    def check_decryptable(self, commit, paths):
+        """Make sure that git can write the new version of these files.
+
+        If git can't decrypt a file, it stops halfway and leaves the checkout incomplete.
+        """
+        for path in self.paths("ls-tree", "-r", "-z", "--name-only", commit, "--", *paths):
+            if self.git("cat-file", "--filters", f"{commit}:{path}", check=False).returncode:
+                raise DeployError(f"The new version of `{path}` can't be decrypted.")
+
+    def edited(self):
+        """Return the tracked files that were changed since the last commit."""
+        return set(self.paths("diff", "--name-only", "--no-renames", "-z", "HEAD"))
+
+    def untracked(self, paths):
+        """Return which of these files exist without being tracked."""
+        tracked = set(self.paths("ls-files", "-z"))
+        return {
+            path for path in paths if path not in tracked and os.path.lexists(self.path / path)
+        }
+
+    def ignored(self, commit, paths):
+        """Return which of these files are ignored by the `.gitignore` files in a commit."""
+        if not paths:
+            return []
+        with tempfile.TemporaryDirectory() as directory:
+            for path in self.paths("ls-tree", "-r", "-z", "--name-only", commit):
+                if path.split("/")[-1] == ".gitignore":
+                    target = Path(directory, path)
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(self.git("cat-file", "blob", f"{commit}:{path}").stdout)
+            return self.paths(
+                f"--git-dir={self.path / '.git'}",
+                f"--work-tree={directory}",
+                "-C", directory,
+                "check-ignore", "--no-index", "-z", "--stdin",
+                stdin="\0".join(paths).encode(),
+                check=False,
+            )
+
+    def set_aside(self, paths):
+        """Move local edits to a branch of their own and return its name."""
+        branch = f"local/{datetime.now():%Y-%m-%d-%H%M%S}"
+        paths = sorted(paths)
+        with tempfile.TemporaryDirectory() as directory:
+            env = {"GIT_INDEX_FILE": f"{directory}/index"}
+            self.git("read-tree", "HEAD", env=env)
+            self.git("add", "--all", "--force", "--", *paths, env=env)
+            tree = self.output("write-tree", env=env)
+        commit = self.output("commit-tree", tree, "-p", "HEAD", "-m", "Local edits")
+        self.git("branch", branch, commit)
+        self.restore("HEAD", paths)
+        log(f"Set aside in {branch}: {', '.join(paths)}")
+        return branch
+
+    def restore(self, commit, paths):
+        """Make these files the same as in a commit, including files that don't exist in it."""
+        existing = self.paths("ls-tree", "-r", "-z", "--name-only", commit, "--", *paths)
+        if existing:
+            self.git("restore", f"--source={commit}", "--worktree", "--", *existing)
+        for path in set(paths) - set(existing):
+            (self.path / path).unlink(missing_ok=True)
+        # Don't leave anything staged.
+        self.git("reset", "--quiet", "--", *paths)
+
+
+def matches(path, prefixes):
+    """Return whether a path is one of these files or in one of these folders."""
+    return any(
+        path.startswith(prefix) if prefix.endswith(("/", ".")) else path == prefix
+        for prefix in prefixes
+    )
+
+
+def reload_domains(paths):
+    """Return the domains to reload for these files, or `None` if they need a restart."""
+    domains = set()
+    for path in paths:
+        domain = next((domain for prefix, domain in RELOADABLE if matches(path, [prefix])), None)
+        if domain:
+            domains.add(domain)
+        elif path == DASHBOARDS or not matches(path, UNUSED):
+            return None
+    return sorted(domains)
+
+
+def esphome_devices(config, paths):
+    """Return the ESPHome devices whose configuration uses any of these files."""
+
+    def files(path, seen):
+        if path in seen or not path.is_file():
+            return seen
+        seen.add(path)
+        if path.name != "secrets.yaml":
+            text = path.read_text(encoding="utf-8", errors="replace")
+            for include in re.findall(r"!include\s+(?:\{\s*file:\s*)?['\"]?([^'\"\s,}]+)", text):
+                files(Path(os.path.normpath(path.parent / include)), seen)
+        return seen
+
+    changed = {config / path for path in paths}
+    return [
+        device.stem
+        for device in sorted((config / "esphome").glob("*.yaml"))
+        if device.name != "secrets.yaml" and files(device, set()) & changed
+    ]
+
+
+def follow_ups(config, paths):
+    """Return what the user still has to do by hand."""
+    result = []
+    if devices := esphome_devices(config, paths):
+        result.append(f"Flash with ESPHome: {', '.join(devices)}.")
+    if "esphome/secrets.yaml" in paths:
+        result.append("Flash the ESPHome devices that use the changed secrets.")
+    if any(matches(path, ["zigbee2mqtt/"]) and "/." not in path for path in paths):
+        result.append("Restart Zigbee2MQTT.")
+    if "frigate.yaml" in paths:
+        result.append("Restart Frigate.")
+    return result
+
+
+def listing(paths, limit=5):
+    """Return a short list of files."""
+    paths = sorted(paths)
+    more = f" and {len(paths) - limit} more" if len(paths) > limit else ""
+    return ", ".join(paths[:limit]) + more
+
+
+class Deploy:
+    """A single deploy."""
+
+    def __init__(self, settings):
+        self.settings = settings
+        self.api = Api(settings)
+        self.repository = Repository(settings.config)
+        self.old = None
+        self.changed = []
+        self.rolled_back = False
+        self.set_aside = None
+        self.set_aside_paths = set()
+
+    def check_alarm(self):
+        """Don't restart at a moment when the alarm is doing something."""
+        state = self.api.state(ALARM)
+        if state in ALARM_BUSY:
+            raise DeployError(f"The alarm is {state}. Try again once it's done.")
+
+    def take_set_aside_request(self):
+        """Return whether local edits may be set aside. This only counts for a single deploy."""
+        requested = self.api.state(SET_ASIDE_SWITCH) == "on"
+        if requested:
+            self.api.action("input_boolean.turn_off", {"entity_id": SET_ASIDE_SWITCH})
+        return requested
+
+    def fetch_target(self):
+        """Fetch the commit that Home Assistant offers and return its ID."""
+        target = self.api.state(TARGET_SENSOR)
+        if not re.fullmatch(r"[0-9a-f]{40}", target or ""):
+            raise DeployError("It isn't known yet which commit to deploy.")
+        tracking = f"refs/remotes/origin/{BRANCH}"
+        self.repository.git(
+            "fetch", "--no-tags", self.settings.repository, f"+refs/heads/{BRANCH}:{tracking}"
+        )
+        if not self.repository.contains(tracking, target):
+            raise DeployError(f"The commit {target[:7]} isn't on `{BRANCH}`.")
+        return target
+
+    def handle_conflicts(self, target, may_set_aside):
+        """Stop if the deploy would change files that were also edited locally."""
+        conflicts = self.repository.edited() & set(self.changed)
+        conflicts |= self.repository.untracked(self.changed)
+        if not conflicts:
+            return
+        if not may_set_aside:
+            raise DeployError(
+                f"These files were edited locally: {listing(conflicts)}.",
+                actions=[{"action": SET_ASIDE_ACTION, "title": "Set aside and deploy"}],
+            )
+        self.set_aside_paths = conflicts
+        self.set_aside = self.repository.set_aside(conflicts)
+
+    def roll_back(self):
+        """Go back to the files from before the deploy, including local edits."""
+        if self.rolled_back:
+            return
+        self.rolled_back = True
+        log(f"Going back to {self.old[:7]}")
+        if self.repository.output("rev-parse", "HEAD") != self.old:
+            # Something may have written to these files in the meantime.
+            if edits := self.repository.edited() & set(self.changed):
+                self.repository.set_aside(edits)
+            self.repository.git("reset", "--quiet", "--keep", self.old)
+        else:
+            # Git may have stopped after it had already changed some of the files.
+            self.repository.restore(self.old, self.changed)
+        if self.set_aside:
+            self.repository.restore(self.set_aside, self.set_aside_paths)
+
+    def reload(self, domains):
+        """Load the files of these domains again."""
+        for domain in domains:
+            log(f"Reloading: {domain}")
+            self.api.action(f"{domain}.reload")
+
+    def apply(self):
+        """Make Home Assistant use the new files and return what was done."""
+        domains = reload_domains(self.changed)
+        if domains is None:
+            self.check_alarm()
+            log("Restarting Home Assistant")
+            if not self.api.restart():
+                self.roll_back()
+                log("Restarting Home Assistant again")
+                running = self.api.restart()
+                raise DeployError(
+                    "Home Assistant didn't start properly with the new configuration. "
+                    + (
+                        "It's running the previous one again."
+                        if running
+                        else "It doesn't start properly with the previous one either."
+                    ),
+                    title="Deploy Failed",
+                )
+            return "restarted Home Assistant"
+
+        try:
+            self.reload(domains)
+        except OSError as error:
+            log(f"The reload failed: {error}")
+            self.roll_back()
+            self.reload(domains)
+            raise DeployError(
+                "Home Assistant couldn't load the new configuration. It's using the previous one.",
+                title="Deploy Failed",
+            ) from error
+
+        if any(matches(path, ["lovelace/", "ui-lovelace.yaml"]) for path in self.changed):
+            # Home Assistant only loads a dashboard again if its main file has changed.
+            for path in (
+                self.settings.config / "ui-lovelace.yaml",
+                *self.settings.config.glob("lovelace/*/dashboard.yaml"),
+            ):
+                if path.is_file():
+                    path.touch()
+        return f"reloaded {' and '.join(f'{domain}s' for domain in domains)}" if domains else None
+
+    def run(self):
+        """Deploy and return the title and the message of the notification."""
+        may_set_aside = self.take_set_aside_request()
+        self.repository.check_usable()
+        self.check_alarm()
+        target = self.fetch_target()
+
+        self.old = self.repository.output("rev-parse", "HEAD")
+        if self.repository.contains(self.old, target):
+            return "Nothing to Deploy", f"{target[:7]} is already deployed."
+        if not self.repository.contains(target, self.old):
+            raise DeployError(f"There are local commits that aren't on `{BRANCH}`.")
+
+        self.changed = self.repository.paths(
+            "diff", "--name-only", "--no-renames", "-z", self.old, target
+        )
+        log(f"Deploying {target[:7]} over {self.old[:7]}, which changes: {', '.join(self.changed)}")
+
+        deleted = self.repository.paths(
+            "diff", "--name-only", "--no-renames", "--diff-filter=D", "-z", self.old, target
+        )
+        if ignored := self.repository.ignored(target, deleted):
+            raise DeployError(
+                f"This would delete files that git should ignore: {listing(ignored)}. "
+                "Pull this commit by hand."
+            )
+        self.repository.check_decryptable(target, self.changed)
+        self.handle_conflicts(target, may_set_aside)
+
+        try:
+            self.repository.git("merge", "--quiet", "--ff-only", target)
+            log("Checking the configuration")
+            if error := self.api.config_error():
+                log(error)
+                raise DeployError(
+                    "The new configuration isn't valid. Nothing was changed.",
+                    title="Deploy Failed",
+                )
+            done = self.apply()
+        except BaseException:
+            self.roll_back()
+            raise
+
+        message = [f"Deployed {target[:7]}{f' and {done}' if done else ''}."]
+        message += follow_ups(self.settings.config, self.changed)
+        if self.set_aside:
+            message.append(f"Set aside in the branch `{self.set_aside}`: {listing(self.set_aside_paths)}.")
+        if edited := self.repository.edited():
+            message.append(f"Local edits that were kept: {listing(edited)}.")
+        return "Configuration Deployed", "\n".join(message)
+
+    def report(self, method, *args):
+        """Tell Home Assistant something, but go on if it can't be reached."""
+        try:
+            method(*args)
+        except (OSError, ValueError) as error:
+            log(f"Couldn't report to Home Assistant: {error}")
+
+    def notify(self, title, message, actions):
+        """Send the result to the phone."""
+        data = {
+            "target": NOTIFY_TARGET,
+            "title": title,
+            "message": message,
+            "tag": "deploy",
+            "url": f"/config/app/{APP}/logs",
+        }
+        if actions:
+            data["actions"] = actions
+        self.api.action("script.mobile_app_notify", data)
+
+
+def main(settings):
+    """Deploy, report the result and return the exit code."""
+    deploy = Deploy(settings)
+    actions = None
+    success = False
+    deploy.report(deploy.api.event, STARTED_EVENT)
+    try:
+        title, message = deploy.run()
+        success = True
+    except DeployError as error:
+        title, message, actions = error.title, str(error), error.actions
+    except Exception as error:  # pylint: disable=broad-except
+        log(f"{type(error).__name__}: {error}")
+        title, message = "Deploy Failed", "Something unexpected went wrong. See the log."
+
+    log(f"{title}: {message}")
+    deploy.report(deploy.notify, title, message, actions)
+    deploy.report(deploy.api.event, FINISHED_EVENT, {"success": success})
+    return 0 if success else 1
+
+
+if __name__ == "__main__":
+    # Go back to the old files if the app is stopped halfway, such as when the host restarts.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+    sys.exit(main(Settings(token=os.environ["SUPERVISOR_TOKEN"])))
