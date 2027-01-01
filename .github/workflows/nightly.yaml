@@ -1,0 +1,12 @@
+---
+name: 'Nightly'
+on:
+  # GitHub disables workflows that have a `schedule` after 60 days without repository activity, including their other
+  # triggers. This is a separate workflow so that `Build` and `Test` still run for pushes and pull requests.
+  schedule:
+    - cron: '0 0 * * *'
+jobs:
+  build:
+    uses: './.github/workflows/build.yaml'
+  test:
+    uses: './.github/workflows/test.yaml'

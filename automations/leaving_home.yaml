@@ -7,6 +7,14 @@ triggers:
   from: 'home'
   to: 'not_home'
 actions:
+  # It can look like everybody has left while UniFi Network restarts, so wait until it's back.
+  - wait_template: >-
+      {{
+        not is_state('device_tracker.josh_phone_unifi', 'unavailable') and
+        not is_state('device_tracker.lily_phone_unifi', 'unavailable')
+      }}
+    timeout: '00:30:00'
+
   # Guests and somebody who came home with an empty phone battery don't count as `home`, so wait
   # until nobody has moved inside for 15 minutes.
   - wait_template: >-
@@ -20,6 +28,7 @@ actions:
     entity_id: 'group.family'
     state: 'not_home'
   - action: 'light.turn_off'
+    continue_on_error: true
     entity_id: 'all'
   - action: 'climate.turn_off'
     entity_id: 'climate.aircon'

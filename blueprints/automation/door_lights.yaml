@@ -59,9 +59,17 @@ conditions:
       entity_id: !input 'light_target'
       state: 'on'
 
-  - condition: 'numeric_state'
-    entity_id: !input 'illuminance_sensor'
-    below: !input 'illuminance_threshold'
+  - or:
+      - condition: 'numeric_state'
+        entity_id: !input 'illuminance_sensor'
+        below: !input 'illuminance_threshold'
+
+      # Don't leave anyone in the dark because the illuminance sensor is broken.
+      - condition: 'state'
+        entity_id: !input 'illuminance_sensor'
+        state:
+          - 'unavailable'
+          - 'unknown'
 
 actions:
   - action: 'light.turn_on'

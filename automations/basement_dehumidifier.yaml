@@ -2,52 +2,43 @@
 id: 'd66c61c9-1819-4909-bf49-accb40fadfea'
 alias: 'Basement Dehumidifier'
 triggers:
-  trigger: 'state'
-  entity_id:
-    - &basement_humidity 'sensor.basement_humidity'
-    - &outside_humidity 'sensor.outside_humidity'
+  - trigger: 'state'
+    entity_id: &basement_humidity 'sensor.basement_humidity'
+
+  # Sensors that are offline don't trigger anything.
+  - trigger: 'time_pattern'
+    minutes: 0
 conditions:
-  condition: 'template'
-  value_template: '{{ (as_timestamp(now()) - as_timestamp(state_attr("automation.basement_dehumidifier", "last_triggered")) | int(0)) > 1800 }}'
+  # The gap between the two limits keeps the dehumidifier from switching on and
+  # off all the time.
+  or:
+    - and:
+        - condition: 'numeric_state'
+          entity_id: *basement_humidity
+          above: 65
+        - condition: 'state'
+          entity_id: &dehumidifier 'switch.basement_dehumidifier'
+          state: 'off'
+    - and:
+        - or:
+            - condition: 'numeric_state'
+              entity_id: *basement_humidity
+              below: 55
+
+            # Without a sensor nothing would ever switch it off.
+            - condition: 'state'
+              entity_id: *basement_humidity
+              state:
+                - 'unavailable'
+                - 'unknown'
+              for: '03:00:00'
+        - condition: 'state'
+          entity_id: *dehumidifier
+          state: 'on'
 actions:
-  choose:
-    - conditions:
-        condition: 'numeric_state'
-        entity_id: *basement_humidity
-        below: 40
-      sequence:
-        action: 'switch.turn_off'
-        entity_id:
-          - &primary_dehumidifier 'switch.basement_primary_dehumidifier'
-          - &secondary_dehumidifier 'switch.basement_secondary_dehumidifier'
-    - conditions:
-        condition: 'numeric_state'
-        entity_id: *basement_humidity
-        above: 80
-      sequence:
-        action: 'switch.turn_on'
-        entity_id:
-          - *primary_dehumidifier
-          - *secondary_dehumidifier
-    - conditions:
-        condition: 'numeric_state'
-        entity_id: *basement_humidity
-        above: *outside_humidity
-      sequence:
-        parallel:
-          - action: 'switch.turn_on'
-            entity_id: *primary_dehumidifier
-          - action: 'switch.turn_off'
-            entity_id: *secondary_dehumidifier
-    - conditions:
-        condition: 'numeric_state'
-        entity_id: *basement_humidity
-        below: *outside_humidity
-      sequence:
-        action: 'switch.turn_off'
-        entity_id:
-          - *primary_dehumidifier
-          - *secondary_dehumidifier
+  action: 'switch.toggle'
+  target:
+    entity_id: *dehumidifier
 mode: 'single'
 max_exceeded: 'silent'
 trace:

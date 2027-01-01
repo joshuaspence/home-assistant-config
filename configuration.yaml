@@ -59,8 +59,6 @@ homeassistant:
   time_zone: 'Australia/Sydney'
 lovelace:
   dashboards: !include 'lovelace/dashboards.yaml'
-  resources: !include 'lovelace/resources.yaml'
-  resource_mode: 'yaml'
 person:
   # TODO: Specify `picture`.
   - id: 'josh'
@@ -76,8 +74,6 @@ person:
     device_trackers:
       - 'device_tracker.lily_phone_app'
       - 'device_tracker.lily_phone_unifi'
-scene: !include_dir_list 'scenes'
-script: !include_dir_named 'scripts'
 zone:
   - icon: 'mdi:home'
     latitude: !secret 'home.latitude'

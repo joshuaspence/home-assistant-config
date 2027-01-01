@@ -84,8 +84,8 @@
 '0x00178801086169fd':
   friendly_name: Homelab Fan Smart Plug
   homeassistant:
+    name: Homelab Fan
     fan:
-      name: Homelab
       state_value_template: '{{ value_json.state }}'
       value_template: null
     switch:
@@ -94,8 +94,8 @@
 '0x001788010860a489':
   friendly_name: Rooftop East Fan Smart Plug
   homeassistant:
+    name: Rooftop East Fan
     fan:
-      name: Rooftop East
       state_value_template: '{{ value_json.state }}'
       value_template: null
     switch:
@@ -147,8 +147,8 @@
 '0x0017880108615a10':
   friendly_name: Attic West Fan Smart Plug
   homeassistant:
+    name: Attic West Fan
     fan:
-      name: Attic West
       state_value_template: '{{ value_json.state }}'
       value_template: null
     switch:
@@ -237,6 +237,7 @@
   friendly_name: Bathroom Light
 '0x00158d00091c5b39':
   friendly_name: Attic Upper West Temperature Sensor
+  description: Paired with Hallway West Light
 '0x84fd27fffea15244':
   friendly_name: Dishwasher Smart Plug
 '0x84fd27fffea14a89':
@@ -257,8 +258,8 @@
 '0x84fd27fffea15042':
   friendly_name: Attic East Fan Smart Plug
   homeassistant:
+    name: Attic East Fan
     fan:
-      name: Attic East
       state_value_template: '{{ value_json.state }}'
       value_template: null
     switch:
