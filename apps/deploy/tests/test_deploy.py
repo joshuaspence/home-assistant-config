@@ -1,9 +1,12 @@
 """Tests with real git repositories, real encryption and a simulated Supervisor."""
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import contextlib
+import io
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -111,7 +114,7 @@ class Handler(BaseHTTPRequestHandler):
         failures = self.server.fail.get(self.path, 0)
         if failures:
             self.server.fail[self.path] = failures - 1
-            self.answer(400, {"result": "error", "message": "It failed"})
+            self.answer(400, {"result": "error", "message": "\x1b[31mIt failed\x1b[0m\n\nHere"})
         else:
             self.answer(200, {"result": "ok"})
 
@@ -185,8 +188,10 @@ class DeployTest(unittest.TestCase):
             startup_seconds=0.5,
         )
         self.supervisor.calls.clear()
-        with mock.patch("deploy.log"):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
             code = deploy.main(settings)
+        self.log = re.sub(r"(?m)^\[\d\d:\d\d:\d\d\] ", "", output.getvalue())
         [notification] = self.supervisor.named("script/mobile_app_notify")
         self.assertEqual(self.supervisor.calls[0], ("/core/api/events/deploy_started", {}))
         self.assertEqual(
@@ -268,18 +273,55 @@ class DeployTest(unittest.TestCase):
 
     def test_classification(self):
         for paths, expected in {
-            ("automations/a.yaml", "blueprints/automation/b.yaml"): ["automation"],
-            ("blueprints/script/a.yaml",): ["script"],
-            (".github/workflows/test.yaml", "apps/deploy/config.yaml", "www/a.svg"): [],
-            ("lovelace/admin/views/a.yaml", "ui-lovelace.yaml"): [],
-            ("lovelace/dashboards.yaml",): None,
-            ("automations/a.yaml", "packages/a.yaml"): None,
-            ("customize.yaml",): None,
-            ("secrets.yaml",): None,
-            ("something/new.yaml",): None,
+            ("automations/a.yaml", "blueprints/automation/b.yaml"): (["automation"], []),
+            ("blueprints/script/a.yaml",): (["script"], []),
+            (".github/workflows/test.yaml", "apps/deploy/config.yaml", "www/a.svg"): ([], []),
+            ("lovelace/admin/views/a.yaml", "ui-lovelace.yaml"): ([], []),
+            ("lovelace/dashboards.yaml",): ([], ["lovelace/dashboards.yaml"]),
+            ("automations/a.yaml", "packages/a.yaml"): (["automation"], ["packages/a.yaml"]),
+            ("customize.yaml",): ([], ["customize.yaml"]),
+            ("secrets.yaml",): ([], ["secrets.yaml"]),
+            ("something/new.yaml",): ([], ["something/new.yaml"]),
         }.items():
             with self.subTest(paths=paths):
-                self.assertEqual(deploy.reload_domains(paths), expected)
+                self.assertEqual(deploy.sort_by_effect(paths), expected)
+
+    def test_log(self):
+        write(self.live, {"zigbee2mqtt/devices.yaml": "a: 'paired'\n"})
+        new = self.offer(
+            self.commit({"packages/alarm.yaml": "a: 2\n", "scenes.yaml": None, "scripts.yaml": ""})
+        )
+        with mock.patch("deploy.seconds_since", return_value="1 s"):
+            self.assertEqual(self.deploy()[0], 0)
+        self.assertEqual(
+            self.log,
+            f"""\
+Deploy dev
+The alarm is armed_away
+Home Assistant offers the commit {new[:7]}
+Fetching master from {self.upstream}
+Deploying {new[:7]} over {self.old[:7]}, with these commits:
+           {new[:7]} Change
+They add (A), modify (M) or delete (D) these files:
+           M packages/alarm.yaml
+           D scenes.yaml
+           A scripts.yaml
+Local edits that aren't affected:
+           zigbee2mqtt/devices.yaml
+No local edits are in the way
+Updated the files. Checking the configuration, which can take a few minutes.
+The configuration is valid (1 s)
+The alarm is armed_away
+Restarting Home Assistant, because these files can't be reloaded:
+           packages/alarm.yaml
+Home Assistant: RUNNING (1 s)
+Configuration Deployed:
+           Deployed {new[:7]} and restarted Home Assistant.
+           Local edits that were kept: zigbee2mqtt/devices.yaml.
+Sent this as a notification to josh_phone
+Finished after 1 s
+""",
+        )
 
     # Which commit is deployed
 
@@ -528,6 +570,9 @@ class DeployTest(unittest.TestCase):
         code, notification = self.deploy()
         self.assertEqual((code, notification["title"]), (1, "Deploy Failed"))
         self.assertEqual(self.supervisor.named("/core/restart"), [])
+        self.assertRegex(
+            self.log, r"The configuration isn't valid \(0 s\):\n +It failed\n +Here\n"
+        )
         self.assertFalse((self.live / "scripts.yaml").exists())
         self.assert_unchanged()
 
