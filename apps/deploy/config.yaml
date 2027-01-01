@@ -1,0 +1,22 @@
+---
+name: 'Deploy'
+version: '1.0.1'
+slug: 'deploy'
+description: 'Deploy the configuration from GitHub, and go back to the previous version if that fails'
+url: 'https://github.com/joshuaspence/home-assistant-config/tree/master/apps/deploy'
+arch:
+  - 'aarch64'
+  - 'amd64'
+startup: 'once'
+boot: 'manual_only'
+
+# For the configuration check and the restart.
+hassio_api: true
+hassio_role: 'homeassistant'
+
+# For the state of the alarm, reloads and notifications.
+homeassistant_api: true
+
+map:
+  - type: 'homeassistant_config'
+    read_only: false

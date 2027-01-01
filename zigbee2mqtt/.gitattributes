@@ -1,1 +1,14 @@
+# Zigbee2MQTT rewrites this file without quotes and adds the settings that the add-on passes as environment variables
+# (`ZIGBEE2MQTT_CONFIG_*`), including the MQTT password. The filter restores the quotes and removes these settings.
+#
+# This requires https://github.com/mikefarah/yq and has to be set up once in every clone:
+#
+#   git config filter.zigbee2mqtt.clean 'yq --from-file zigbee2mqtt/normalize_config.yq'
+#   git config filter.zigbee2mqtt.smudge cat
+#   git config filter.zigbee2mqtt.required true
+#
+# `git status` can still list the file as modified if `git diff` is empty, because Git compares the size of the file
+# first. `git add` fixes that without staging anything.
+/configuration.yaml filter=zigbee2mqtt
+
 /secret.yaml diff=git-crypt filter=git-crypt

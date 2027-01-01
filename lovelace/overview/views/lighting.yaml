@@ -2,23 +2,55 @@
 title: 'Lights'
 icon: 'mdi:flashlight'
 path: 'lights'
+badges:
+  - type: 'entity'
+    entity: 'lock.all'
+    name: 'Locks'
+    show_name: true
+    tap_action: &open_security
+      action: 'navigate'
+      navigation_path: '/lovelace/security'
+  - type: 'entity'
+    entity: 'binary_sensor.external_doors'
+    name: 'External Doors'
+    show_name: true
+    tap_action: *open_security
+    visibility:
+      - condition: 'state'
+        entity: 'binary_sensor.external_doors'
+        state_not: 'off'
+  - type: 'entity'
+    entity: 'binary_sensor.all_windows'
+    name: 'Windows'
+    show_name: true
+    tap_action: *open_security
+    visibility:
+      - condition: 'state'
+        entity: 'binary_sensor.all_windows'
+        state_not: 'off'
+  - type: 'entity'
+    entity: 'climate.aircon'
+    name: 'Aircon'
+    show_name: true
+    tap_action:
+      action: 'navigate'
+      navigation_path: '/lovelace/climate'
+    visibility:
+      - condition: 'state'
+        entity: 'climate.aircon'
+        state_not: 'off'
 cards:
-  - type: 'custom:auto-entities'
-    card:
-      type: 'entities'
-      title: 'Scenes'
-      icon: 'mdi:palette'
-    filter:
-      include:
-        - domain: 'scene'
-    sort:
-      method: 'name'
+  - type: 'tile'
+    entity: 'scene.bed_time'
+    tap_action:
+      action: 'toggle'
 
   - type: 'entities'
     title: 'Downstairs'
     show_header_toggle: false
     entities:
-      - 'light.dining_room'
+      - entity: 'light.dining_room'
+        name: 'Dining Room'
       - type: 'custom:fold-entity-row'
         head: 'light.kitchen'
         entities:
@@ -32,7 +64,8 @@ cards:
             name: 'Main'
           - entity: 'light.kitchen_sink'
             name: 'Sink'
-      - 'light.laundry'
+      - entity: 'light.laundry'
+        name: 'Laundry'
       - type: 'custom:fold-entity-row'
         head: 'light.living_room'
         entities:
@@ -60,8 +93,10 @@ cards:
             name: 'Heat'
           - entity: 'light.bathroom_mirror'
             name: 'Mirror'
-      - 'light.bedroom_1'
-      - 'light.bedroom_2'
+      - entity: 'light.bedroom_1'
+        name: 'Bedroom 1'
+      - entity: 'light.bedroom_2'
+        name: 'Bedroom 2'
       - type: 'custom:fold-entity-row'
         head: 'light.hallway'
         entities:
@@ -77,7 +112,9 @@ cards:
           - entity: 'light.office_main'
             name: 'Main'
       - type: 'custom:fold-entity-row'
-        head: 'light.toilet'
+        head:
+          entity: 'light.toilet'
+          name: 'Toilet'
         entities:
           - entity: 'light.toilet'
             name: 'Main'
@@ -88,8 +125,10 @@ cards:
     title: 'Outside'
     show_header_toggle: false
     entities:
-      - 'light.driveway'
-      - 'light.front_patio'
+      - entity: 'light.driveway'
+        name: 'Driveway'
+      - entity: 'light.front_patio'
+        name: 'Front Patio'
       - type: 'custom:fold-entity-row'
         head: 'light.outside_wall'
         entities:
@@ -113,12 +152,30 @@ cards:
       - type: 'custom:fold-entity-row'
         head: 'light.attic'
         entities:
-          - 'light.attic_main'
-          - 'light.attic_ridge'
-          - 'light.attic_1'
-          - 'light.attic_2'
-          - 'light.attic_3'
-      - 'light.basement'
+          - entity: 'light.attic_main'
+            name: 'Main'
+          - entity: 'light.attic_ridge'
+            name: 'Ridge'
+          - entity: 'light.attic_1'
+            name: 'Light Strip 1'
+          - entity: 'light.attic_2'
+            name: 'Light Strip 2'
+          - entity: 'light.attic_3'
+            name: 'Light Strip 3'
+      - entity: 'light.basement'
+        name: 'Basement'
+
+  - type: 'custom:auto-entities'
+    card:
+      type: 'entities'
+      title: 'Scenes'
+      icon: 'mdi:palette'
+    filter:
+      include:
+        - domain: 'scene'
+        - entity_id: 'script.dim'
+    sort:
+      method: 'name'
 
   - type: 'entities'
     title: 'Automations'
@@ -127,20 +184,23 @@ cards:
       - type: 'custom:fold-entity-row'
         head:
           type: 'section'
+          label: 'Dimmer Switches'
+        entities:
+          - entity: 'automation.bedroom_1_dimmer_switch'
+            name: 'Bedroom 1'
+          - entity: 'automation.bedroom_2_dimmer_switch'
+            name: 'Bedroom 2'
+      - type: 'custom:fold-entity-row'
+        head:
+          type: 'section'
           label: 'Door Lights'
         entities:
           - entity: 'automation.attic_door_lights'
             name: 'Attic'
-          - entity: 'automation.back_door_lights'
-            name: 'Back Door'
           - entity: 'automation.basement_door_lights'
             name: 'Basement'
-          - entity: 'automation.front_door_lights'
-            name: 'Front Door'
           - entity: 'automation.office_door_lights'
             name: 'Office'
-          - entity: 'automation.side_door_lights'
-            name: 'Side Door'
       - type: 'custom:fold-entity-row'
         head:
           type: 'section'
@@ -154,6 +214,8 @@ cards:
             name: 'Dining Room'
           - entity: 'automation.east_side_yard_motion_lights'
             name: 'East Side Yard'
+          - entity: 'automation.front_patio_motion_lights'
+            name: 'Front Patio'
           - entity: 'automation.front_yard_motion_lights'
             name: 'Front Yard'
           - entity: 'automation.kitchen_motion_lights'
@@ -175,8 +237,12 @@ cards:
             name: 'bathroom_shelly_1'
           - entity: 'automation.bathroom_shelly_2_buttons'
             name: 'bathroom_shelly_2'
+          - entity: 'automation.bedroom_2_shelly_buttons'
+            name: 'bedroom_2_shelly'
           - entity: 'automation.dining_room_shelly_buttons'
             name: 'dining_room_shelly'
+          - entity: 'automation.hallway_east_shelly_buttons'
+            name: 'hallway_east_shelly'
           - entity: 'automation.hallway_west_shelly_buttons'
             name: 'hallway_west_shelly'
           - entity: 'automation.kitchen_north_shelly_buttons'

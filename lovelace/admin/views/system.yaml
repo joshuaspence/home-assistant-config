@@ -6,8 +6,10 @@ cards:
   - type: 'entities'
     entities:
       - entity: 'sensor.last_boot'
+        name: 'Host Started'
         format: 'relative'
       - entity: 'sensor.uptime'
+        name: 'Home Assistant Started'
         format: 'relative'
 
   - type: 'vertical-stack'
@@ -45,27 +47,26 @@ cards:
     title: 'Rack'
     cards:
       - type: 'grid'
-        columns: 4
+        columns: 2
+        square: false
         cards:
-          - type: 'gauge'
+          - type: 'tile'
             entity: 'sensor.homelab_power'
             name: 'Power'
-          - type: 'gauge'
+          - type: 'tile'
             entity: 'sensor.homelab_temperature'
             name: 'Temperature'
-          - type: 'gauge'
+          - type: 'tile'
             entity: 'sensor.homelab_humidity'
             name: 'Humidity'
-          - type: 'entity'
+          - type: 'tile'
             entity: 'fan.homelab'
             name: 'Fan'
+            icon_tap_action:
+              action: 'more-info'
       - type: 'history-graph'
         entities:
           - entity: 'sensor.homelab_power'
             name: 'Power'
           - entity: 'sensor.homelab_temperature'
             name: 'Temperature'
-
-  - type: 'vertical-stack'
-    title: 'UniFi Gateway'
-    cards: []

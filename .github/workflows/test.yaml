@@ -5,9 +5,19 @@ on:
   push:
     branches:
       - 'master'
-  schedule:
-    - cron: '0 0 * * *'
+  workflow_call: {}
+  workflow_dispatch: {}
 jobs:
+  deploy:
+    runs-on: 'ubuntu-latest'
+    steps:
+      - uses: 'actions/checkout@v7'
+      - run: 'docker build --tag deploy apps/deploy'
+      # This tests the script in the image, together with the versions of git and git-crypt that it uses.
+      - run: >-
+          docker run --rm --volume "$PWD/apps/deploy/tests:/tests:ro" --env DEPLOY_PATH=/ --env PYTHONDONTWRITEBYTECODE=1
+          deploy python3 -m unittest discover --start-directory /tests
+
   esphome:
     runs-on: 'ubuntu-latest'
     strategy:
@@ -21,7 +31,7 @@ jobs:
     container:
       image: 'esphome/esphome:${{ matrix.version }}'
     steps:
-      - uses: 'actions/checkout@v4'
+      - uses: 'actions/checkout@v7'
       - uses: 'canastro/copy-action@0.0.2'
         with:
           source: '.github/stubs/esphome_secrets.yaml'
@@ -38,9 +48,14 @@ jobs:
           - 'beta'
           - 'stable'
     continue-on-error: '${{ matrix.version != ''stable'' }}'
+    container:
+      image: 'ghcr.io/home-assistant/home-assistant:${{ matrix.version }}'
     steps:
-      - uses: 'actions/checkout@v4'
-      - uses: 'frenck/action-home-assistant@v1.4'
-        with:
-          secrets: '.github/stubs/hass_secrets.yaml'
-          version: '${{ matrix.version }}'
+      - uses: 'actions/checkout@v7'
+      - run: 'cp .github/stubs/hass_secrets.yaml secrets.yaml'
+      # `check_config` also exits with 0 if it had to drop an automation, a script or a template entity. Such problems are
+      # only logged, so fail if there are any errors in the log.
+      - shell: 'bash'
+        run: |
+          python3 -m homeassistant --script check_config --config . --fail-on-warnings 2>&1 | tee check_config.log
+          ! grep '^ERROR:' check_config.log

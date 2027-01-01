@@ -1,0 +1,19 @@
+---
+script:
+  # A script instead of a scene, because a scene would also turn on the lights that are off.
+  dim:
+    alias: 'Dim'
+    icon: 'mdi:brightness-4'
+    sequence:
+      action: 'light.turn_on'
+      target:
+        # Only the lights that are brighter. A light that is off has no brightness.
+        entity_id: >-
+          {{
+            expand('light.inside') |
+            selectattr('attributes.brightness', 'number') |
+            selectattr('attributes.brightness', 'gt', 100) |
+            map(attribute='entity_id') | list
+          }}
+      data:
+        brightness: 100

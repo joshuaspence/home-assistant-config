@@ -51,4 +51,17 @@ sensor:
 
         # Make everything below 2W appear as just 0W.
         - lambda: 'if (x < 2) return 0; else return x;'
+      on_value:
+        if:
+          condition:
+            and:
+              - lambda: 'return x >= 3600.0;'
+              - switch.is_on: 'switch1'
+          then:
+            - switch.turn_off: 'switch1'
+            - homeassistant.event:
+                event: 'esphome.cutoff'
+                data:
+                  device_name: '${device_name}'
+                  message: 'Output 1 turned off because its power reached 3600 W.'
     update_interval: '10s'
