@@ -1,12 +1,5 @@
 ---
 logger:
   default: 'warning'
-  logs:
-    custom_components.localtuya.common: 'error'
-    homeassistant.components.system_log.external: 'info'
-    pychromecast.socket_client: 'fatal'
-    pydaikin.daikin_brp069: 'fatal'
-  filters:
-    custom_components.nest_protect:
-      # See iMicknl/ha-nest-protect#338.
-      - 'AttributeError: ''list'' object has no attribute ''object_key'''
+  logs: {}
+  filters: {}

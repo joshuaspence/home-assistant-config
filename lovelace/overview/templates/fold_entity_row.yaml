@@ -13,10 +13,11 @@ card:
       fold_row: true
     double_tap_action:
       action: 'more-info'
+    state_color: true
 
   # Hack to "bulk rename" entities (see thomasloven/lovelace-auto-entities#166).
   group_config:
     type: 'custom:template-entity-row'
-    name: '{{ state_attr(config.entity, "friendly_name") | regex_replace(find="[[row_trim_suffix]]$") | trim }}'
-    state: '_(component.{{ config.entity.split(".")[0] }}.entity_component.{{ state_attr(config.entity, "device_class") | default("_", true) }}.state.{{ states(config.entity) }})'
-    active: '{{ is_state(config.entity, "on") }}'
+    name: '{{ state_attr(config.entity, "friendly_name") | default(config.entity.split(".")[1] | replace("_", " ") | title, true) | regex_replace(find="[[row_trim_suffix]]$", ignorecase=true) | trim }}'
+    state: '{{ state_translated(config.entity) | capitalize }}'
+    color: 'state'

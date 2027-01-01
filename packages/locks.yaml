@@ -2,7 +2,7 @@
 lock:
   - platform: 'group'
     unique_id: '6bc00591-4387-4e68-8cdd-15a642fc0d5f'
-    name: 'All'
+    name: 'Door Locks'
     entities:
       - 'lock.front_door'
       - 'lock.back_door'
@@ -17,14 +17,11 @@ automation:
         keypad_unlock:
           - variables: &variables
               users:
-                - 'josh'
-                - 'lily'
+                0: 'master code'
+                1: 'josh'
+                2: 'lily'
               friendly_name: >-
-                {% if user == 1 %}
-                  master code
-                {% else %}
-                  {{ state_attr('person.' ~ users[user - 2], 'friendly_name') }}
-                {% endif %}
+                {{ state_attr('person.' ~ users.get(user), 'friendly_name') | default(users.get(user, 'user ' ~ user), true) }}
           - action: 'logbook.log'
             data:
               message: 'was unlocked by {{ friendly_name }}'
@@ -51,6 +48,26 @@ automation:
           action: 'logbook.log'
           data:
             message: 'was setup with a PIN code for user {{ user }}'
+            <<: *back_door
+        pin_code_changed:
+          action: 'logbook.log'
+          data:
+            message: 'had the PIN code changed for user {{ user }}'
+            <<: *back_door
+        pin_code_deleted:
+          action: 'logbook.log'
+          data:
+            message: 'had the PIN code deleted for user {{ user }}'
+            <<: *back_door
+        auto_lock:
+          action: 'logbook.log'
+          data:
+            message: 'was locked automatically'
+            <<: *back_door
+        failed_unlock:
+          action: 'logbook.log'
+          data:
+            message: 'was not unlocked because of a wrong PIN code'
             <<: *back_door
   - id: 'b8ac47a4-7b1c-4baf-b891-15b7242a0e8c'
     alias: 'Front Door Events'
@@ -86,4 +103,24 @@ automation:
           action: 'logbook.log'
           data:
             message: 'was setup with a PIN code for user {{ user }}'
+            <<: *front_door
+        pin_code_changed:
+          action: 'logbook.log'
+          data:
+            message: 'had the PIN code changed for user {{ user }}'
+            <<: *front_door
+        pin_code_deleted:
+          action: 'logbook.log'
+          data:
+            message: 'had the PIN code deleted for user {{ user }}'
+            <<: *front_door
+        auto_lock:
+          action: 'logbook.log'
+          data:
+            message: 'was locked automatically'
+            <<: *front_door
+        failed_unlock:
+          action: 'logbook.log'
+          data:
+            message: 'was not unlocked because of a wrong PIN code'
             <<: *front_door

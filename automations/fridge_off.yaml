@@ -1,0 +1,30 @@
+---
+alias: 'Fridge Switched Off'
+id: '0b0e8f0e-0d0c-4c55-9b53-6d3f6b0f8a51'
+
+# A plug that is switched off is still online, so 'Devices Offline' doesn't mention it.
+triggers:
+  trigger: 'state'
+  entity_id:
+    - 'switch.kitchen_refrigerator'
+    - 'switch.laundry_refrigerator'
+  to: 'off'
+  for: '00:05:00'
+actions:
+  # One call per phone, so that a problem with one phone can't stop the other one
+  # from being notified.
+  parallel:
+    - action: 'script.mobile_app_notify'
+      data:
+        target: 'josh_phone'
+        <<: &fridge_notification
+          title: 'Fridge Switched Off'
+          message: '{{ trigger.to_state.name }} has been off for five minutes.'
+          critical: true
+          tag: '{{ trigger.entity_id }}'
+          url: 'entityId:{{ trigger.entity_id }}'
+    - action: 'script.mobile_app_notify'
+      data:
+        target: 'lily_phone'
+        <<: *fridge_notification
+mode: 'parallel'
