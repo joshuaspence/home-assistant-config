@@ -18,6 +18,8 @@ import time
 import urllib.error
 import urllib.request
 
+import yaml
+
 ALARM = "alarm_control_panel.alarm"
 ALARM_BUSY = ("arming", "pending", "triggered")
 APP = "92c48514_deploy"
@@ -39,6 +41,21 @@ RELOADABLE = (
     ("scenes.yaml", "scene"),
     ("scripts.yaml", "script"),
 )
+
+# The parts of a package that Home Assistant can load again without a restart, in this order, with their names for the
+# notification. Automations come last, so new ones don't react to the entities that are added before them.
+#
+# Don't add `group`. That also removes and adds all groups of lights, locks and smoke detectors, and automations react
+# to those.
+RELOADABLE_DOMAINS = {
+    "input_boolean": "input booleans",
+    "rest_command": "REST commands",
+    "command_line": "command line entities",
+    "template": "template entities",
+    "script": "scripts",
+    "scene": "scenes",
+    "automation": "automations",
+}
 
 # Dashboards are registered in this file, which is only read during startup.
 DASHBOARDS = "lovelace/dashboards.yaml"
@@ -101,6 +118,43 @@ def error_lines(error):
     return [line for line in text.splitlines() if line.strip()]
 
 
+class PackageLoader(yaml.SafeLoader):  # pylint: disable=too-many-ancestors
+    """Loads YAML, but keeps tags such as `!secret` and `!include` instead of following them."""
+
+    def construct_tagged(self, suffix, node):
+        """Return the name of the tag together with its value."""
+        if isinstance(node, yaml.MappingNode):
+            return suffix, self.construct_mapping(node, deep=True)
+        if isinstance(node, yaml.SequenceNode):
+            return suffix, self.construct_sequence(node, deep=True)
+        return suffix, self.construct_scalar(node)
+
+
+PackageLoader.add_multi_constructor("!", PackageLoader.construct_tagged)
+
+
+def package_domains(text):
+    """Return the configuration of each domain in a package, in a form that can be compared."""
+    package = yaml.load(text, PackageLoader) or {}  # noqa: S506
+    if not isinstance(package, dict):
+        raise ValueError("This isn't a package.")
+    domains = {}
+    for key, value in package.items():
+        # A domain can occur more than once, such as `automation` and `automation lights`.
+        # Unlike the values, their representations differ for `1` and `true`.
+        domains.setdefault(str(key).split(" ")[0], []).append(repr((key, value)))
+    return domains
+
+
+def changed_domains(old, new):
+    """Return the domains that differ between two versions of a package, or `None` if that isn't clear."""
+    try:
+        old, new = package_domains(old), package_domains(new)
+    except (ValueError, yaml.YAMLError):
+        return None
+    return {domain for domain in old.keys() | new.keys() if old.get(domain) != new.get(domain)}
+
+
 class Api:
     """The Supervisor, which also passes requests on to Home Assistant."""
 
@@ -138,6 +192,14 @@ class Api:
     def event(self, name, data=None):
         """Fire an event in Home Assistant."""
         self.request("POST", f"/core/api/events/{name}", data or {})
+
+    def reloadable_domains(self):
+        """Return the domains that can be reloaded. A domain that isn't used yet can't."""
+        return {
+            item["domain"]
+            for item in self.request("GET", "/core/api/services")
+            if "reload" in item["services"]
+        } & RELOADABLE_DOMAINS.keys()
 
     def config_error(self):
         """Check the configuration and return what's wrong with it, which is nothing if it's valid."""
@@ -230,6 +292,10 @@ class Repository:
     def paths(self, *args, **kwargs):
         """Run git and return the paths in its output, which has to be separated by NULs."""
         return [path for path in self.git(*args, **kwargs).stdout.decode().split("\0") if path]
+
+    def content(self, commit, path):
+        """Return the decrypted content of a file in a commit, which is empty if it doesn't exist."""
+        return self.git("cat-file", "--filters", f"{commit}:{path}", check=False).stdout
 
     def contains(self, commit, other):
         """Return whether `other` is part of the history of `commit`."""
@@ -332,17 +398,25 @@ def matches(path, prefixes):
     )
 
 
-def sort_by_effect(paths):
-    """Return which domains to reload for these files, and which files need a restart instead."""
+def sort_by_effect(paths, packages=None, reloadable=frozenset(RELOADABLE_DOMAINS)):
+    """Return which domains to reload for these files, and which files need a restart instead.
+
+    `packages` has the changed domains of the packages, or `None` for those where that isn't clear.
+    """
+    packages = packages or {}
     domains = set()
     restart = []
     for path in paths:
         domain = next((domain for prefix, domain in RELOADABLE if matches(path, [prefix])), None)
         if domain:
             domains.add(domain)
+        elif (changed := packages.get(path)) is not None:
+            domains |= changed & reloadable
+            if others := changed - reloadable:
+                restart.append(f"{path} ({', '.join(sorted(others))})")
         elif path == DASHBOARDS or not matches(path, UNUSED):
             restart.append(path)
-    return sorted(domains), restart
+    return [domain for domain in RELOADABLE_DOMAINS if domain in domains], restart
 
 
 def esphome_devices(config, paths):
@@ -378,6 +452,11 @@ def follow_ups(config, paths):
     if "frigate.yaml" in paths:
         result.append("Restart Frigate.")
     return result
+
+
+def enumeration(items):
+    """Return a list as text, such as `a, b and c`."""
+    return " and ".join(filter(None, [", ".join(items[:-1]), *items[-1:]]))
 
 
 def listing(paths, limit=5):
@@ -467,6 +546,18 @@ class Deploy:
         if self.set_aside:
             self.repository.restore(self.set_aside, self.set_aside_paths)
 
+    def changed_packages(self):
+        """Return the changed domains of each package that changed."""
+        result = {}
+        for path in self.changed:
+            if re.fullmatch(r"packages/.+\.yaml", path):
+                # Home Assistant may have loaded the local edits that were set aside.
+                old = self.set_aside if path in self.set_aside_paths else self.old
+                result[path] = changed_domains(
+                    self.repository.content(old, path), self.repository.content("HEAD", path)
+                )
+        return result
+
     def reload(self, domains):
         """Load the files of these domains again."""
         for domain in domains:
@@ -475,7 +566,9 @@ class Deploy:
 
     def apply(self):
         """Make Home Assistant use the new files and return what was done."""
-        domains, restart = sort_by_effect(self.changed)
+        domains, restart = sort_by_effect(
+            self.changed, self.changed_packages(), self.api.reloadable_domains()
+        )
         if restart:
             self.check_alarm()
             log("Restarting Home Assistant, because these files can't be reloaded:", restart)
@@ -516,7 +609,8 @@ class Deploy:
                     path.touch()
         if not domains:
             log("Home Assistant doesn't need a reload or a restart for these files")
-        return f"reloaded {' and '.join(f'{domain}s' for domain in domains)}" if domains else None
+            return None
+        return f"reloaded {enumeration([RELOADABLE_DOMAINS[domain] for domain in domains])}"
 
     def run(self):
         """Deploy and return the title and the message of the notification."""

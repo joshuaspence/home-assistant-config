@@ -45,8 +45,13 @@ automation:
       trigger: 'state'
       entity_id: 'sensor.low_battery'
     conditions:
+      # Nothing has changed if the sensor is only back after template entities were reloaded.
       condition: 'template'
-      value_template: '{{ has_value("sensor.low_battery") }}'
+      value_template: >-
+        {{
+          has_value("sensor.low_battery") and
+          not (trigger.from_state.attributes | default({})).restored | default(false)
+        }}
     actions:
       if:
         condition: 'numeric_state'

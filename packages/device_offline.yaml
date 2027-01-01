@@ -61,6 +61,10 @@ template:
         event_type: 'device_registry_updated'
       - trigger: 'state'
         entity_id: 'sensor.unavailable_entities'
+    # Keep the last state while template entities are being reloaded.
+    conditions:
+      condition: 'template'
+      value_template: '{{ has_value("sensor.unavailable_entities") }}'
     sensor:
       - name: 'Unavailable Devices'
         unique_id: 'bbeb3c7e-ccf9-4228-b989-65e64b95d88a'
@@ -76,7 +80,6 @@ template:
             state_attr('sensor.unavailable_entities', 'entities') | default([], true) |
             map('device_id') | reject('none') | list | iif("mdi:lan-disconnect", "mdi:lan-connect")
           }}
-        availability: '{{ has_value("sensor.unavailable_entities") }}'
         attributes:
           devices: >-
             {% set ns = namespace(devices={}) %}
@@ -119,8 +122,13 @@ automation:
       trigger: 'state'
       entity_id: 'sensor.unavailable_devices'
     conditions:
+      # Nothing has changed if the sensor is only back after template entities were reloaded.
       condition: 'template'
-      value_template: '{{ has_value("sensor.unavailable_devices") }}'
+      value_template: >-
+        {{
+          has_value("sensor.unavailable_devices") and
+          not (trigger.from_state.attributes | default({})).restored | default(false)
+        }}
     actions:
       - delay: 5
       - choose:

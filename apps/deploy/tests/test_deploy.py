@@ -33,7 +33,11 @@ FILES = {
     "frigate.yaml": "a: 1\n",
     "lovelace/admin/dashboard.yaml": "views: []\n",
     "lovelace/admin/views/system.yaml": "title: 'System'\n",
-    "packages/alarm.yaml": "a: 1\n",
+    "packages/alarm.yaml": "recorder:\n  days: 1\n",
+    "packages/lights.yaml": (
+        "automation:\n  - alias: 'One'\n    code: !secret 'one'\nrecorder:\n  days: 1\n"
+        "script:\n  one: {}\ntemplate: []\n"
+    ),
     "scenes.yaml": "[]\n",
     "secrets.yaml": "password: 'one'\n",
     "ui-lovelace.yaml": "views: []\n",
@@ -75,12 +79,20 @@ class Supervisor(ThreadingHTTPServer):
         self.calls = []
         self.config = {"state": "RUNNING", "recovery_mode": False, "safe_mode": False}
         self.states = {deploy.ALARM: "armed_away", deploy.SET_ASIDE_SWITCH: "off"}
+        self.services = {
+            **{domain: ["reload", "turn_on"] for domain in (*deploy.RELOADABLE_DOMAINS, "group")},
+            "recorder": ["purge"],
+        }
         self.fail = {}
         self.hooks = {}
 
     def named(self, name):
         """Return the data of all requests to a path that ends with this name."""
         return [data for path, data in self.calls if path.endswith(name)]
+
+    def reloaded(self):
+        """Return the domains that were reloaded."""
+        return [path.split("/")[-2] for path, _ in self.calls if path.endswith("/reload")]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -96,10 +108,18 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(json.dumps(data).encode())
 
     def do_GET(self):  # pylint: disable=invalid-name
-        """Return a state or the configuration."""
+        """Return a state, the configuration or the services."""
         entity_id = self.path.split("/")[-1]
         if self.path == "/core/api/config":
             self.answer(200, self.server.config)
+        elif self.path == "/core/api/services":
+            self.answer(
+                200,
+                [
+                    {"domain": domain, "services": {service: {} for service in services}}
+                    for domain, services in self.server.services.items()
+                ],
+            )
         elif self.server.states.get(entity_id) is None:
             self.answer(404, {"message": "Entity not found."})
         else:
@@ -231,8 +251,89 @@ class DeployTest(unittest.TestCase):
         self.assertEqual(len(self.supervisor.named("scene/reload")), 1)
         self.assertEqual(self.supervisor.named("/core/restart"), [])
         self.assertEqual(
-            notification["message"], f"Deployed {new[:7]} and reloaded automations and scenes."
+            notification["message"], f"Deployed {new[:7]} and reloaded scenes and automations."
         )
+
+    def edit_package(self, *replacements):
+        """Push a commit that changes a package, and offer it."""
+        text = FILES["packages/lights.yaml"]
+        for old, new in replacements:
+            self.assertIn(old, text)
+            text = text.replace(old, new, 1)
+        return self.offer(self.commit({"packages/lights.yaml": text}))
+
+    def test_reload_package(self):
+        new = self.edit_package(
+            ("'One'", "'Two'"), ("one: {}", "two: {}"), ("template: []", "template: [{}]")
+        )
+        code, notification = self.deploy()
+        self.assertEqual(code, 0)
+        self.assertEqual(self.supervisor.reloaded(), ["template", "script", "automation"])
+        self.assertEqual(self.supervisor.named("/core/restart"), [])
+        self.assertEqual(
+            notification["message"],
+            f"Deployed {new[:7]} and reloaded template entities, scripts and automations.",
+        )
+
+    def test_reload_new_and_deleted_packages(self):
+        self.offer(self.commit({"packages/new.yaml": "automation: []\n"}))
+        self.assertEqual(self.deploy()[0], 0)
+        self.assertEqual(self.supervisor.reloaded(), ["automation"])
+
+        self.offer(self.commit({"packages/new.yaml": None, "packages/b.yaml": "script: {}\n"}))
+        self.assertEqual(self.deploy()[0], 0)
+        self.assertEqual(self.supervisor.reloaded(), ["script", "automation"])
+        self.assertEqual(self.supervisor.named("/core/restart"), [])
+
+    def test_restart_for_part_of_a_package(self):
+        self.edit_package(("'One'", "'Two'"), ("days: 1", "days: 2"))
+        self.assertEqual(self.deploy()[0], 0)
+        self.assertEqual(self.supervisor.reloaded(), [])
+        self.assertEqual(len(self.supervisor.named("/core/restart")), 1)
+        self.assertIn("           packages/lights.yaml (recorder)\n", self.log)
+
+    def test_restart_for_a_domain_that_is_not_used_yet(self):
+        del self.supervisor.services["template"]
+        self.edit_package(("template: []", "template: [{}]"))
+        self.assertEqual(self.deploy()[0], 0)
+        self.assertEqual(self.supervisor.reloaded(), [])
+        self.assertEqual(len(self.supervisor.named("/core/restart")), 1)
+
+    def test_restart_for_edits_that_were_set_aside(self):
+        # Home Assistant may have loaded the edit to `recorder`, which isn't in either of the commits.
+        edited = FILES["packages/lights.yaml"].replace("days: 1", "days: 9")
+        write(self.live, {"packages/lights.yaml": edited})
+        self.edit_package(("'One'", "'Two'"))
+        self.supervisor.states[deploy.SET_ASIDE_SWITCH] = "on"
+        self.assertEqual(self.deploy()[0], 0)
+        self.assertEqual(len(self.supervisor.named("/core/restart")), 1)
+
+    def test_failed_reload_of_package(self):
+        self.edit_package(("'One'", "'Two'"), ("one: {}", "two: {}"))
+        self.supervisor.fail["/core/api/services/automation/reload"] = 1
+        code, notification = self.deploy()
+        self.assertEqual(code, 1)
+        self.assertEqual(self.supervisor.reloaded(), ["script", "automation"] * 2)
+        self.assertIn("using the previous one", notification["message"])
+        self.assert_unchanged()
+
+    def test_changed_domains(self):
+        for old, new, expected in (
+            ("script: {}\n", "# Comment\nscript: {}  # Comment\n", set()),
+            ("script: {a: 1}\n", "script: {a: true}\n", {"script"}),
+            ("script: {a: 'b'}\n", "script: {a: !secret 'b'}\n", {"script"}),
+            ("script: {a: !secret 'b'}\n", "script: {a: !secret 'c'}\n", {"script"}),
+            ("script: !include 'a.yaml'\n", "script: !include 'b.yaml'\n", {"script"}),
+            ("automation one: []\n", "automation one: [1]\n", {"automation"}),
+            ("script: {}\n", "script: {}\nmqtt:\n", {"mqtt"}),
+            ("script: {}\n", "", {"script"}),
+            # An anchor can be used in another domain.
+            ("script: &a [1]\nscene: *a\n", "script: &a [2]\nscene: *a\n", {"scene", "script"}),
+            ("script: {}\n", "- script\n", None),
+            ("script: {}\n", "script: [\n", None),
+        ):
+            with self.subTest(old=old, new=new):
+                self.assertEqual(deploy.changed_domains(old, new), expected)
 
     def test_restart_with_changed_secret(self):
         new = self.offer(self.commit({"secrets.yaml": "password: 'two'\n"}))
@@ -279,6 +380,7 @@ class DeployTest(unittest.TestCase):
             ("lovelace/admin/views/a.yaml", "ui-lovelace.yaml"): ([], []),
             ("lovelace/dashboards.yaml",): ([], ["lovelace/dashboards.yaml"]),
             ("automations/a.yaml", "packages/a.yaml"): (["automation"], ["packages/a.yaml"]),
+            ("packages/a.txt",): ([], ["packages/a.txt"]),
             ("customize.yaml",): ([], ["customize.yaml"]),
             ("secrets.yaml",): ([], ["secrets.yaml"]),
             ("something/new.yaml",): ([], ["something/new.yaml"]),
@@ -289,7 +391,7 @@ class DeployTest(unittest.TestCase):
     def test_log(self):
         write(self.live, {"zigbee2mqtt/devices.yaml": "a: 'paired'\n"})
         new = self.offer(
-            self.commit({"packages/alarm.yaml": "a: 2\n", "scenes.yaml": None, "scripts.yaml": ""})
+            self.commit({"packages/alarm.yaml": "recorder:\n  days: 2\n", "scenes.yaml": None, "scripts.yaml": ""})
         )
         with mock.patch("deploy.seconds_since", return_value="1 s"):
             self.assertEqual(self.deploy()[0], 0)
@@ -313,7 +415,7 @@ Updated the files. Checking the configuration, which can take a few minutes.
 The configuration is valid (1 s)
 The alarm is armed_away
 Restarting Home Assistant, because these files can't be reloaded:
-           packages/alarm.yaml
+           packages/alarm.yaml (recorder)
 Home Assistant: RUNNING (1 s)
 Configuration Deployed:
            Deployed {new[:7]} and restarted Home Assistant.
@@ -565,7 +667,7 @@ Finished after 1 s
     # Failures
 
     def test_invalid_configuration(self):
-        self.offer(self.commit({"packages/alarm.yaml": "a: 2\n", "scripts.yaml": "{}\n"}))
+        self.offer(self.commit({"packages/alarm.yaml": "recorder:\n  days: 2\n", "scripts.yaml": "{}\n"}))
         self.supervisor.fail["/core/check"] = 1
         code, notification = self.deploy()
         self.assertEqual((code, notification["title"]), (1, "Deploy Failed"))
@@ -587,10 +689,10 @@ Finished after 1 s
         self.assertIn("local/", run("git", "branch", cwd=self.live))
 
     def test_recovery_mode(self):
-        self.offer(self.commit({"packages/alarm.yaml": "a: 2\n"}))
+        self.offer(self.commit({"packages/alarm.yaml": "recorder:\n  days: 2\n"}))
 
         def restart():
-            broken = self.read("packages/alarm.yaml") == "a: 2\n"
+            broken = self.read("packages/alarm.yaml") == "recorder:\n  days: 2\n"
             self.supervisor.config["recovery_mode"] = broken
 
         self.supervisor.hooks["/core/restart"] = restart
@@ -601,7 +703,7 @@ Finished after 1 s
         self.assert_unchanged()
 
     def test_edit_after_going_back(self):
-        self.offer(self.commit({"packages/alarm.yaml": "a: 2\n", "scenes.yaml": "[1]\n"}))
+        self.offer(self.commit({"packages/alarm.yaml": "recorder:\n  days: 2\n", "scenes.yaml": "[1]\n"}))
 
         def restart():
             if self.head() == self.old:
@@ -613,7 +715,7 @@ Finished after 1 s
         self.assertEqual(self.read("scenes.yaml"), "[3]\n")
 
     def test_rejected_restart(self):
-        self.offer(self.commit({"packages/alarm.yaml": "a: 2\n"}))
+        self.offer(self.commit({"packages/alarm.yaml": "recorder:\n  days: 2\n"}))
         self.supervisor.fail["/core/restart"] = 1
         code, notification = self.deploy()
         self.assertEqual(code, 1)
@@ -621,7 +723,7 @@ Finished after 1 s
         self.assert_unchanged()
 
     def test_slow_start(self):
-        self.offer(self.commit({"packages/alarm.yaml": "a: 2\n"}))
+        self.offer(self.commit({"packages/alarm.yaml": "recorder:\n  days: 2\n"}))
         self.supervisor.config["state"] = "STARTING"
         code, notification = self.deploy()
         self.assertEqual(code, 1)
@@ -638,7 +740,7 @@ Finished after 1 s
         self.assert_unchanged()
 
     def test_busy_alarm(self):
-        self.offer(self.commit({"packages/alarm.yaml": "a: 2\n"}))
+        self.offer(self.commit({"packages/alarm.yaml": "recorder:\n  days: 2\n"}))
         for state in deploy.ALARM_BUSY:
             with self.subTest(state=state):
                 self.supervisor.states[deploy.ALARM] = state
@@ -649,7 +751,7 @@ Finished after 1 s
                 self.assert_unchanged()
 
     def test_alarm_goes_off_during_the_check(self):
-        self.offer(self.commit({"packages/alarm.yaml": "a: 2\n"}))
+        self.offer(self.commit({"packages/alarm.yaml": "recorder:\n  days: 2\n"}))
         self.supervisor.hooks["/core/check"] = lambda: self.supervisor.states.update(
             {deploy.ALARM: "triggered"}
         )
