@@ -119,7 +119,6 @@ cards:
         - area: '*'
 
         - entity_id: 'binary_sensor.all_*'
-        - entity_id: 'binary_sensor.backups_stale'
         - entity_id: 'binary_sensor.carbon_monoxide_alarm'
         - entity_id: 'binary_sensor.deploy_running'
         - entity_id: 'binary_sensor.external_*'
@@ -134,7 +133,6 @@ cards:
         - entity_id: 'light.upstairs'
         - entity_id: 'lock.all'
         - entity_id: 'media_player.all'
-        - entity_id: 'sensor.backup_state'
         - entity_id: 'sensor.configuration_*_commit'
         - entity_id: 'sensor.downstairs_*'
         - entity_id: 'sensor.inside_*'
@@ -223,15 +221,6 @@ cards:
       method: 'name'
 
   - type: 'entities'
-    title: 'Backups'
-    icon: 'mdi:backup-restore'
-    entities:
-      - entity: 'binary_sensor.backups_stale'
-        name: 'Staleness'
-      - entity: 'sensor.backup_state'
-        name: 'State'
-
-  - type: 'entities'
     title: 'Add-ons'
     entities:
       - type: 'section'
@@ -241,15 +230,6 @@ cards:
       - entity: 'sensor.esphome_cpu'
         name: 'CPU'
       - entity: 'sensor.esphome_memory'
-        name: 'Memory'
-
-      - type: 'section'
-        label: 'Google Drive Backup'
-      - entity: 'binary_sensor.google_drive_backup_addon_running'
-        name: 'Running'
-      - entity: 'sensor.google_drive_backup_addon_cpu'
-        name: 'CPU'
-      - entity: 'sensor.google_drive_backup_addon_memory'
         name: 'Memory'
 
       - type: 'section'
