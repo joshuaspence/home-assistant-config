@@ -23,7 +23,7 @@ jobs:
       # `master` has only one commit.
       - id: 'esphome'
         run: |
-          if git diff --quiet HEAD^ HEAD -- esphome .github/stubs/esphome_secrets.yaml; then
+          if git diff --quiet HEAD^ HEAD -- esphome .github/stubs/esphome_secrets.yaml .github/workflows/test.yaml; then
             echo 'changed=false' >> "$GITHUB_OUTPUT"
           else
             echo 'changed=true' >> "$GITHUB_OUTPUT"
