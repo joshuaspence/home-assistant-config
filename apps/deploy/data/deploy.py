@@ -78,9 +78,27 @@ class Settings:
     startup_seconds: float = 600
 
 
-def log(message):
-    """Write a line to the log of the app."""
+def log(message, details=()):
+    """Write a message to the log of the app, with a line below it for each of the details."""
     print(f"[{datetime.now():%H:%M:%S}] {message}", flush=True)
+    for detail in details:
+        print(f"{'':11}{detail}", flush=True)
+
+
+def seconds_since(start):
+    """Return how long something took."""
+    return f"{time.monotonic() - start:.0f} s"
+
+
+def error_lines(error):
+    """Return the lines of an error message of the Supervisor, without its colors."""
+    body = error.read().decode(errors="replace")
+    try:
+        body = json.loads(body)["message"]
+    except (KeyError, TypeError, ValueError):
+        pass
+    text = re.sub(r"\x1b\[[0-9;]*m", "", body or str(error))
+    return [line for line in text.splitlines() if line.strip()]
 
 
 class Api:
@@ -122,21 +140,23 @@ class Api:
         self.request("POST", f"/core/api/events/{name}", data or {})
 
     def config_error(self):
-        """Check the configuration and return what's wrong with it, or `None` if it's valid."""
+        """Check the configuration and return what's wrong with it, which is nothing if it's valid."""
         try:
             self.request("POST", "/core/check", timeout=600)
         except urllib.error.HTTPError as error:
-            return error.read().decode(errors="replace") or str(error)
-        return None
+            return error_lines(error)
+        return []
 
     def restart(self):
         """Restart Home Assistant and return whether it's running normally again."""
-        deadline = time.monotonic() + self.settings.startup_seconds
+        start = time.monotonic()
+        deadline = start + self.settings.startup_seconds
+        state = None
         try:
             # The Supervisor answers once Home Assistant has started.
             self.request("POST", "/core/restart", timeout=self.settings.startup_seconds)
         except urllib.error.HTTPError as error:
-            log(f"The restart failed: {error.read().decode(errors='replace')}")
+            log("The restart failed:", error_lines(error))
             return False
         except OSError as error:
             log(f"No answer from the Supervisor: {error}")
@@ -147,9 +167,12 @@ class Api:
             except (OSError, ValueError):
                 config = {}
             if config.get("recovery_mode") or config.get("safe_mode"):
-                log("Home Assistant started in recovery mode or safe mode")
+                log(f"Home Assistant started in recovery mode or safe mode ({seconds_since(start)})")
                 return False
-            if config.get("state") == "RUNNING":
+            if config.get("state") != state:
+                state = config.get("state")
+                log(f"Home Assistant: {state or 'not reachable'} ({seconds_since(start)})")
+            if state == "RUNNING":
                 return True
             time.sleep(self.settings.poll_seconds)
         log("Home Assistant took too long to start")
@@ -196,7 +219,7 @@ class Repository:
         )
         if check and result.returncode:
             error = result.stderr.decode(errors="replace").strip()
-            log(f"git {args[0]} failed: {error}")
+            log(f"git {args[0]} failed:", error.splitlines())
             raise DeployError(f"`git {args[0]}` failed.", title="Deploy Failed")
         return result
 
@@ -287,7 +310,7 @@ class Repository:
         commit = self.output("commit-tree", tree, "-p", "HEAD", "-m", "Local edits")
         self.git("branch", branch, commit)
         self.restore("HEAD", paths)
-        log(f"Set aside in {branch}: {', '.join(paths)}")
+        log(f"Moved these local edits to the branch {branch}:", paths)
         return branch
 
     def restore(self, commit, paths):
@@ -309,16 +332,17 @@ def matches(path, prefixes):
     )
 
 
-def reload_domains(paths):
-    """Return the domains to reload for these files, or `None` if they need a restart."""
+def sort_by_effect(paths):
+    """Return which domains to reload for these files, and which files need a restart instead."""
     domains = set()
+    restart = []
     for path in paths:
         domain = next((domain for prefix, domain in RELOADABLE if matches(path, [prefix])), None)
         if domain:
             domains.add(domain)
         elif path == DASHBOARDS or not matches(path, UNUSED):
-            return None
-    return sorted(domains)
+            restart.append(path)
+    return sorted(domains), restart
 
 
 def esphome_devices(config, paths):
@@ -379,6 +403,7 @@ class Deploy:
     def check_alarm(self):
         """Don't restart at a moment when the alarm is doing something."""
         state = self.api.state(ALARM)
+        log(f"The alarm is {state or 'not set up'}")
         if state in ALARM_BUSY:
             raise DeployError(f"The alarm is {state}. Try again once it's done.")
 
@@ -386,6 +411,7 @@ class Deploy:
         """Return whether local edits may be set aside. This only counts for a single deploy."""
         requested = self.api.state(SET_ASIDE_SWITCH) == "on"
         if requested:
+            log("Local edits may be set aside this time")
             self.api.action("input_boolean.turn_off", {"entity_id": SET_ASIDE_SWITCH})
         return requested
 
@@ -393,8 +419,11 @@ class Deploy:
         """Fetch the commit that Home Assistant offers and return its ID."""
         target = self.api.state(TARGET_SENSOR)
         if not re.fullmatch(r"[0-9a-f]{40}", target or ""):
+            log(f"{TARGET_SENSOR} is {target}")
             raise DeployError("It isn't known yet which commit to deploy.")
+        log(f"Home Assistant offers the commit {target[:7]}")
         tracking = f"refs/remotes/origin/{BRANCH}"
+        log(f"Fetching {BRANCH} from {self.settings.repository}")
         self.repository.git(
             "fetch", "--no-tags", self.settings.repository, f"+refs/heads/{BRANCH}:{tracking}"
         )
@@ -404,10 +433,14 @@ class Deploy:
 
     def handle_conflicts(self, target, may_set_aside):
         """Stop if the deploy would change files that were also edited locally."""
-        conflicts = self.repository.edited() & set(self.changed)
-        conflicts |= self.repository.untracked(self.changed)
+        edited = self.repository.edited()
+        conflicts = edited & set(self.changed) | self.repository.untracked(self.changed)
+        if others := edited - conflicts:
+            log("Local edits that aren't affected:", sorted(others))
         if not conflicts:
+            log("No local edits are in the way")
             return
+        log("Local edits that are in the way:", sorted(conflicts))
         if not may_set_aside:
             raise DeployError(
                 f"These files were edited locally: {listing(conflicts)}.",
@@ -442,13 +475,13 @@ class Deploy:
 
     def apply(self):
         """Make Home Assistant use the new files and return what was done."""
-        domains = reload_domains(self.changed)
-        if domains is None:
+        domains, restart = sort_by_effect(self.changed)
+        if restart:
             self.check_alarm()
-            log("Restarting Home Assistant")
+            log("Restarting Home Assistant, because these files can't be reloaded:", restart)
             if not self.api.restart():
                 self.roll_back()
-                log("Restarting Home Assistant again")
+                log("Restarting Home Assistant again with the previous version")
                 running = self.api.restart()
                 raise DeployError(
                     "Home Assistant didn't start properly with the new configuration. "
@@ -473,6 +506,7 @@ class Deploy:
             ) from error
 
         if any(matches(path, ["lovelace/", "ui-lovelace.yaml"]) for path in self.changed):
+            log("Dashboards changed. Reload the page to see that.")
             # Home Assistant only loads a dashboard again if its main file has changed.
             for path in (
                 self.settings.config / "ui-lovelace.yaml",
@@ -480,6 +514,8 @@ class Deploy:
             ):
                 if path.is_file():
                     path.touch()
+        if not domains:
+            log("Home Assistant doesn't need a reload or a restart for these files")
         return f"reloaded {' and '.join(f'{domain}s' for domain in domains)}" if domains else None
 
     def run(self):
@@ -498,7 +534,18 @@ class Deploy:
         self.changed = self.repository.paths(
             "diff", "--name-only", "--no-renames", "-z", self.old, target
         )
-        log(f"Deploying {target[:7]} over {self.old[:7]}, which changes: {', '.join(self.changed)}")
+        log(
+            f"Deploying {target[:7]} over {self.old[:7]}, with these commits:",
+            self.repository.output(
+                "log", "--format=%h %s", "--abbrev=7", f"{self.old}..{target}"
+            ).splitlines(),
+        )
+        log(
+            "They add (A), modify (M) or delete (D) these files:",
+            self.repository.output(
+                "diff", "--name-status", "--no-renames", self.old, target
+            ).replace("\t", " ").splitlines(),
+        )
 
         deleted = self.repository.paths(
             "diff", "--name-only", "--no-renames", "--diff-filter=D", "-z", self.old, target
@@ -514,13 +561,15 @@ class Deploy:
         try:
             self.repository.refresh(self.changed)
             self.repository.git("merge", "--quiet", "--ff-only", target)
-            log("Checking the configuration")
+            log("Updated the files. Checking the configuration, which can take a few minutes.")
+            start = time.monotonic()
             if error := self.api.config_error():
-                log(error)
+                log(f"The configuration isn't valid ({seconds_since(start)}):", error)
                 raise DeployError(
                     "The new configuration isn't valid. Nothing was changed.",
                     title="Deploy Failed",
                 )
+            log(f"The configuration is valid ({seconds_since(start)})")
             done = self.apply()
         except BaseException:
             self.roll_back()
@@ -553,10 +602,13 @@ class Deploy:
         if actions:
             data["actions"] = actions
         self.api.action("script.mobile_app_notify", data)
+        log(f"Sent this as a notification to {NOTIFY_TARGET}")
 
 
 def main(settings):
     """Deploy, report the result and return the exit code."""
+    start = time.monotonic()
+    log(f"Deploy {os.environ.get('DEPLOY_VERSION', 'dev')}")
     deploy = Deploy(settings)
     actions = None
     success = False
@@ -570,9 +622,10 @@ def main(settings):
         log(f"{type(error).__name__}: {error}")
         title, message = "Deploy Failed", "Something unexpected went wrong. See the log."
 
-    log(f"{title}: {message}")
+    log(f"{title}:", message.splitlines())
     deploy.report(deploy.notify, title, message, actions)
     deploy.report(deploy.api.event, FINISHED_EVENT, {"success": success})
+    log(f"Finished after {seconds_since(start)}")
     return 0 if success else 1
 
 
