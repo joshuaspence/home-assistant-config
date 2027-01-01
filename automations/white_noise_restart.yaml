@@ -14,9 +14,17 @@ actions:
     continue_on_timeout: false
   - delay: 5
 
+  # `scene.bedroom_1_awake` and `automation.bedroom_1_sleep_off` stop the white noise. The light may also have been
+  # turned on during the restart.
   - condition: 'template'
     value_template: >-
-      {{ as_timestamp(states("scene.bedroom_1_sleep"), 0) > as_timestamp(states("scene.bedroom_1_awake"), 0) }}
+      {{
+        as_timestamp(states('scene.bedroom_1_sleep'), 0) > max(
+          as_timestamp(states('scene.bedroom_1_awake'), 0),
+          as_timestamp(state_attr('automation.bedroom_1_sleep_off', 'last_triggered'), 0)
+        ) and
+        not is_state('light.bedroom_1', 'on')
+      }}
 
   # Don't interrupt anything else. The speaker may still be playing the white noise that it has buffered.
   - condition: 'template'
