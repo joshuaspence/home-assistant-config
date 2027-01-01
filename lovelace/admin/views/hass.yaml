@@ -233,26 +233,12 @@ cards:
         name: 'Memory'
 
       - type: 'section'
-        label: 'Let''s Encrypt'
-      - entity: 'binary_sensor.lets_encrypt_addon_running'
-        name: 'Running'
-
-      - type: 'section'
         label: 'Mosquitto'
       - entity: 'binary_sensor.mosquitto_addon_running'
         name: 'Running'
       - entity: 'sensor.mosquitto_addon_cpu'
         name: 'CPU'
       - entity: 'sensor.mosquitto_addon_memory'
-        name: 'Memory'
-
-      - type: 'section'
-        label: 'Nginx'
-      - entity: 'binary_sensor.nginx_addon_running'
-        name: 'Running'
-      - entity: 'sensor.nginx_addon_cpu'
-        name: 'CPU'
-      - entity: 'sensor.nginx_addon_memory'
         name: 'Memory'
 
       - type: 'section'
