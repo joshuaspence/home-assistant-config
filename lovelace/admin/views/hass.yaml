@@ -121,7 +121,7 @@ cards:
         - entity_id: 'binary_sensor.all_*'
         - entity_id: 'binary_sensor.backups_stale'
         - entity_id: 'binary_sensor.carbon_monoxide_alarm'
-        - entity_id: 'binary_sensor.deploy_running'
+        - entity_id: 'binary_sensor.configuration_deploy_running'
         - entity_id: 'binary_sensor.external_*'
         - entity_id: 'binary_sensor.heat_alarm'
         - entity_id: 'binary_sensor.internal_*'
