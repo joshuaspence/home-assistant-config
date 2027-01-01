@@ -173,6 +173,7 @@ cards:
     filter:
       include:
         - domain: 'scene'
+        - entity_id: 'script.dim'
     sort:
       method: 'name'
 
