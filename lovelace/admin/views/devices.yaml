@@ -45,6 +45,9 @@ cards:
       include:
         - domain: 'button'
           entity_id: 'button.*_restart'
+          options:
+            confirmation:
+              text: 'Restart this device? (this.entity_id)'
 
   - type: 'history-graph'
     title: 'Device Temperatures'

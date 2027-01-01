@@ -1,0 +1,5 @@
+---
+# This makes it possible to install the apps in `apps/` from the URL of this repository.
+name: 'Home Assistant Configuration'
+url: 'https://github.com/joshuaspence/home-assistant-config'
+maintainer: 'Joshua Spence'

@@ -30,6 +30,11 @@ actions:
   - action: 'light.turn_off'
     continue_on_error: true
     entity_id: 'all'
+  - action: 'fan.turn_off'
+    entity_id:
+      - 'fan.bathroom'
+      - 'fan.toilet'
+    continue_on_error: true
   - action: 'climate.turn_off'
     entity_id: 'climate.aircon'
 mode: 'restart'

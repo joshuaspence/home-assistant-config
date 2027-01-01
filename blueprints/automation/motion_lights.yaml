@@ -67,6 +67,12 @@ triggers:
   from: 'off'
   to: 'on'
 
+# If a target light is already on then it must've been turned on manually, so
+# leave it alone.
+variables:
+  light_target: !input 'light_target'
+  lights: '{{ [light_target] | flatten | reject("is_state", "on") | list }}'
+
 conditions:
   - or:
       - condition: 'numeric_state'
@@ -80,13 +86,9 @@ conditions:
           - 'unavailable'
           - 'unknown'
 
-  # If the target lights are already on then they must've been turned on manually.
-  #
   # TODO: Add a `force_on` input parameter to bypass this check.
-  - not:
-      condition: 'state'
-      entity_id: !input 'light_target'
-      state: 'on'
+  - condition: 'template'
+    value_template: '{{ lights | count > 0 }}'
 
 actions:
   # After a restart, `automations/motion_lights_restart.yaml` starts this. Turn off the lights that are still
@@ -129,7 +131,8 @@ actions:
             entity_id: !input 'light_target'
       - stop: 'There is nothing else to do after a restart.'
   - action: 'light.turn_on'
-    entity_id: !input 'light_target'
+    target:
+      entity_id: '{{ lights }}'
     data: !input 'light_data'
   - wait_for_trigger:
       # All sensors have been off for `off_delay`. Sensors that were already on before the lights
@@ -146,7 +149,8 @@ actions:
         entity_id: !input 'light_target'
         to: 'off'
   - action: 'light.turn_off'
-    entity_id: !input 'light_target'
+    target:
+      entity_id: '{{ lights }}'
 
 mode: 'single'
 max_exceeded: 'silent'

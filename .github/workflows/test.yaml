@@ -8,6 +8,16 @@ on:
   workflow_call: {}
   workflow_dispatch: {}
 jobs:
+  deploy:
+    runs-on: 'ubuntu-latest'
+    steps:
+      - uses: 'actions/checkout@v7'
+      - run: 'docker build --tag deploy apps/deploy'
+      # This tests the script in the image, together with the versions of git and git-crypt that it uses.
+      - run: >-
+          docker run --rm --volume "$PWD/apps/deploy/tests:/tests:ro" --env DEPLOY_PATH=/ --env PYTHONDONTWRITEBYTECODE=1
+          deploy python3 -m unittest discover --start-directory /tests
+
   esphome:
     runs-on: 'ubuntu-latest'
     strategy:
