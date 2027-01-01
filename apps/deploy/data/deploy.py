@@ -170,10 +170,13 @@ class Repository:
                 "-c", "core.quotePath=false",
                 "-c", "gc.auto=0",
                 "-c", f"safe.directory={self.path}",
-                # The checkout may have been unlocked with a git-crypt at another path.
+                # The checkout may not have been set up for these, or with programs at another path.
                 "-c", "filter.git-crypt.clean=git-crypt clean",
                 "-c", "filter.git-crypt.smudge=git-crypt smudge",
                 "-c", "filter.git-crypt.required=true",
+                "-c", "filter.zigbee2mqtt.clean=yq --from-file zigbee2mqtt/normalize_config.yq",
+                "-c", "filter.zigbee2mqtt.smudge=cat",
+                "-c", "filter.zigbee2mqtt.required=true",
                 *args,
             ],
             cwd=self.path,
@@ -233,6 +236,18 @@ class Repository:
     def edited(self):
         """Return the tracked files that were changed since the last commit."""
         return set(self.paths("diff", "--name-only", "--no-renames", "-z", "HEAD"))
+
+    def refresh(self, paths):
+        """Let git notice which of these files are still the same as in the last commit.
+
+        If a filter removes all differences, git still refuses to replace the file because its size
+        is different. Adding it doesn't stage anything, but makes git remember the new size.
+        """
+        if not paths:
+            return
+        touched = set(self.paths("diff-files", "--name-only", "-z", "--", *paths))
+        if same := touched - self.edited():
+            self.git("add", "--", *sorted(same))
 
     def untracked(self, paths):
         """Return which of these files exist without being tracked."""
@@ -334,7 +349,7 @@ def follow_ups(config, paths):
         result.append(f"Flash with ESPHome: {', '.join(devices)}.")
     if "esphome/secrets.yaml" in paths:
         result.append("Flash the ESPHome devices that use the changed secrets.")
-    if any(matches(path, ["zigbee2mqtt/"]) and "/." not in path for path in paths):
+    if any(re.fullmatch(r"zigbee2mqtt/[^.].*\.(js|mjs|yaml)", path) for path in paths):
         result.append("Restart Zigbee2MQTT.")
     if "frigate.yaml" in paths:
         result.append("Restart Frigate.")
@@ -411,6 +426,7 @@ class Deploy:
             # Something may have written to these files in the meantime.
             if edits := self.repository.edited() & set(self.changed):
                 self.repository.set_aside(edits)
+            self.repository.refresh(self.changed)
             self.repository.git("reset", "--quiet", "--keep", self.old)
         else:
             # Git may have stopped after it had already changed some of the files.
@@ -496,6 +512,7 @@ class Deploy:
         self.handle_conflicts(target, may_set_aside)
 
         try:
+            self.repository.refresh(self.changed)
             self.repository.git("merge", "--quiet", "--ff-only", target)
             log("Checking the configuration")
             if error := self.api.config_error():

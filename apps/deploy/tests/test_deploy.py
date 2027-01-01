@@ -34,8 +34,16 @@ FILES = {
     "scenes.yaml": "[]\n",
     "secrets.yaml": "password: 'one'\n",
     "ui-lovelace.yaml": "views: []\n",
+    "zigbee2mqtt/.gitattributes": "/configuration.yaml filter=zigbee2mqtt\n",
+    "zigbee2mqtt/configuration.yaml": "version: 5\nserial:\n  port: 'tcp://one'\n",
     "zigbee2mqtt/devices.yaml": "a: 1\n",
+    "zigbee2mqtt/normalize_config.yq": (
+        'del(.mqtt) | (.. | select(tag == "!!str")) style = "single"\n'
+    ),
 }
+
+# The same settings as above, in the way that Zigbee2MQTT writes them.
+REWRITTEN = "version: 5\nserial:\n  port: tcp://one\nmqtt:\n  password: hunter2\n"
 
 
 def run(*args, cwd):
@@ -140,6 +148,12 @@ class DeployTest(unittest.TestCase):
         self.old = self.commit(FILES)
         run("git", "clone", "--quiet", str(self.upstream), str(self.live), cwd=root)
         run("git-crypt", "unlock", str(root / "key"), cwd=self.live)
+        for key, value in {
+            "clean": "yq --from-file zigbee2mqtt/normalize_config.yq",
+            "smudge": "cat",
+            "required": "true",
+        }.items():
+            run("git", "config", f"filter.zigbee2mqtt.{key}", value, cwd=self.live)
 
         self.supervisor = Supervisor()
         threading.Thread(target=self.supervisor.serve_forever, args=(0.01,), daemon=True).start()
@@ -381,6 +395,54 @@ class DeployTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(self.read("zigbee2mqtt/devices.yaml"), "a: 'paired'\n")
         self.assertIn("kept: zigbee2mqtt/devices.yaml.", notification["message"])
+
+    def test_ignores_files_that_zigbee2mqtt_only_rewrote(self):
+        write(self.live, {"zigbee2mqtt/configuration.yaml": REWRITTEN})
+        new = self.offer(self.commit({"scenes.yaml": "[1]\n"}))
+        code, notification = self.deploy()
+        self.assertEqual(code, 0)
+        self.assertEqual(notification["message"], f"Deployed {new[:7]} and reloaded scenes.")
+        self.assertEqual(self.read("zigbee2mqtt/configuration.yaml"), REWRITTEN)
+
+    def test_replaces_files_that_zigbee2mqtt_only_rewrote(self):
+        write(self.live, {"zigbee2mqtt/configuration.yaml": REWRITTEN})
+        changed = "version: 5\nserial:\n  port: 'tcp://two'\n"
+        new = self.offer(self.commit({"zigbee2mqtt/configuration.yaml": changed}))
+        code, notification = self.deploy()
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            notification["message"], f"Deployed {new[:7]}.\nRestart Zigbee2MQTT."
+        )
+        self.assertEqual(self.read("zigbee2mqtt/configuration.yaml"), changed)
+
+    def test_goes_back_after_zigbee2mqtt_rewrote_a_file(self):
+        changed = "version: 5\nserial:\n  port: 'tcp://two'\n"
+        self.offer(self.commit({"zigbee2mqtt/configuration.yaml": changed}))
+        self.supervisor.hooks["/core/check"] = lambda: write(
+            self.live, {"zigbee2mqtt/configuration.yaml": REWRITTEN.replace("one", "two")}
+        )
+        self.supervisor.fail["/core/check"] = 1
+        self.assertEqual(self.deploy()[0], 1)
+        self.assert_unchanged()
+        self.assertNotIn("local/", run("git", "branch", cwd=self.live))
+
+    def test_sets_edits_aside_without_the_password(self):
+        # The app uses the filter even if it wasn't set up in the checkout.
+        run("git", "config", "--remove-section", "filter.zigbee2mqtt", cwd=self.live)
+        write(
+            self.live,
+            {"zigbee2mqtt/configuration.yaml": REWRITTEN.replace("version: 5", "version: 6")},
+        )
+        self.supervisor.states[deploy.SET_ASIDE_SWITCH] = "on"
+        self.offer(self.commit({"zigbee2mqtt/configuration.yaml": "version: 7\n"}))
+        code, _ = self.deploy()
+        self.assertEqual(code, 0)
+        self.assertEqual(self.read("zigbee2mqtt/configuration.yaml"), "version: 7\n")
+        branch = run("git", "branch", "--list", "local/*", "--format=%(refname:short)", cwd=self.live)
+        self.assertEqual(
+            run("git", "cat-file", "blob", f"{branch}:zigbee2mqtt/configuration.yaml", cwd=self.live),
+            "version: 6\nserial:\n  port: 'tcp://one'",
+        )
 
     def test_stops_at_conflicting_local_edits(self):
         write(self.live, {"scenes.yaml": "[3]\n", "scripts.yaml": "untracked: 1\n"})

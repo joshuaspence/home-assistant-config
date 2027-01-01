@@ -53,8 +53,14 @@ Raise `version` in `config.yaml` with every change, or Home Assistant won't offe
 
 Home Assistant treats every folder in this repository with a `config.yaml` as an app, so don't use that name for other files.
 
-To run the tests, install git-crypt and run:
+If a `.gitattributes` file starts to use another filter, the app needs its program and its settings too. They belong in `Dockerfile` and in `Repository.git()` in `deploy.py`.
+
+To run the tests in the image of the app:
 
 ```bash
-python3 -m unittest discover --start-directory apps/deploy/tests
+docker build --tag deploy apps/deploy
+```
+
+```bash
+docker run --rm --volume "$PWD/apps/deploy/tests:/tests:ro" --env DEPLOY_PATH=/ deploy python3 -m unittest discover --start-directory /tests
 ```
