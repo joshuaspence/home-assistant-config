@@ -12,6 +12,8 @@ uart_tcp:
   uart_id: 'uart_bus'
   role: 'server'
   port: 6638
+  allowed_ips:
+    - !secret 'home_assistant.ip_address'
 
 binary_sensor:
   - platform: 'uart_tcp'
