@@ -9,5 +9,10 @@ switch:
     output: 'output${id}'
     id: 'switch${id}'
     name: 'Output ${id}'
-    restore_mode: 'RESTORE_DEFAULT_ON'
+
+    # Keep the state across a restart, but not across a power cut. That way the
+    # circuit breaker turns an output back on after a cutoff.
+    initial_state: true
+    restore_state:
+      storage: 'rtc'
     disabled_by_default: true
