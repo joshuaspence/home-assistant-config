@@ -1,5 +1,8 @@
+/configuration_backup_v*.yaml
 /coordinator_backup.json
 /database.db
 /database.db.backup
+/external_converters/node_modules
+/migration-*.log
 /state.json
 /zigbee2mqtt*.log
