@@ -1,0 +1,18 @@
+---
+# Toggle the output directly from the input while Home Assistant isn't connected.
+binary_sensor:
+  - id: !extend 'input${id}'
+    on_click:
+      min_length: '30ms'
+      max_length: '10s'
+      then:
+        if:
+          condition:
+            not:
+              and:
+                - wifi.connected: {}
+                - api.connected:
+                    # Ignore log viewers, unless they show states, which is the default.
+                    state_subscription_only: true
+          then:
+            switch.toggle: 'switch${id}'
