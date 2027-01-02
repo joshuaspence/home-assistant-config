@@ -15,17 +15,10 @@ api:
 
 logger:
   level: 'DEBUG'
-  logs: {}
-
-network: {}
 
 ota:
   platform: 'esphome'
   password: !secret 'ota.password'
-
-time:
-  - platform: 'homeassistant'
-  - platform: 'sntp'
 
 binary_sensor:
   - platform: 'status'

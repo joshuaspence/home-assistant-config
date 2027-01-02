@@ -2,10 +2,6 @@
 packages:
   common: !include '../packages/common.yaml'
   wifi: !include '../packages/wifi.yaml'
-
-  # The `platform` package needs to be included after the `wifi` package so
-  # that platform substitutions take precedence over the default values
-  # specified within the `wifi` package.
   platform: !include '../packages/platform/esp32.yaml'
 
 esphome:
