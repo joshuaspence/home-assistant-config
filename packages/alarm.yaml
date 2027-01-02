@@ -47,7 +47,32 @@ automation:
       entity_id: 'alarm_control_panel.alarm'
       state: 'armed_away'
     actions:
-      action: 'alarm_control_panel.alarm_trigger'
-      entity_id: 'alarm_control_panel.alarm'
+      - action: 'alarm_control_panel.alarm_trigger'
+        entity_id: 'alarm_control_panel.alarm'
+      - action: 'notify.notify'
+        data:
+          title: 'Alarm'
+          message: 'Triggered by {{ trigger.to_state.name }}. Tap to disarm the alarm.'
+          data:
+            clickAction: 'entityId:alarm_control_panel.alarm'
+            priority: 'high'
+            tag: 'alarm'
+
+      # Replace the message when it's over.
+      - wait_template: '{{ not is_state("alarm_control_panel.alarm", "pending") }}'
+      - variables:
+          went_off: '{{ is_state("alarm_control_panel.alarm", "triggered") }}'
+      - wait_template: '{{ is_state("alarm_control_panel.alarm", "disarmed") }}'
+      - action: 'notify.notify'
+        data:
+          title: 'Alarm'
+          message: 'The alarm has been disarmed. It was triggered by {{ trigger.to_state.name }}.'
+          data:
+            # Replace the first notification without a sound if the alarm didn't go off.
+            alert_once: '{{ not went_off }}'
+            tag: 'alarm'
+
+    # The next door has to trigger the alarm again if nobody has disarmed it.
+    mode: 'restart'
     trace:
       stored_traces: 20
