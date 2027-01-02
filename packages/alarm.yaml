@@ -3,6 +3,10 @@ alarm_control_panel:
   - platform: 'manual'
     name: 'Alarm'
     code: !secret 'alarm.code'
+    arming_states:
+      - 'armed_away'
+      - 'armed_home'
+      - 'armed_night'
 
 automation:
   - id: 'c9e5b5d8-3d97-404c-8158-50956278fb72'
@@ -34,18 +38,44 @@ automation:
 
   - id: '5350a641-9769-4587-b0a0-3dd2ba6d0fd3'
     alias: 'Alarm Trigger'
+
+    # `from` prevents a false alarm if a door is still open when Home Assistant or Zigbee2MQTT restarts.
     triggers:
-      trigger: 'state'
-      entity_id:
-        - 'binary_sensor.back_door'
-        - 'binary_sensor.dining_room_sliding_door'
-        - 'binary_sensor.front_door'
-        - 'binary_sensor.living_room_sliding_door'
-      to: 'on'
+      - trigger: 'state'
+        entity_id:
+          - 'binary_sensor.back_door'
+          - 'binary_sensor.dining_room_sliding_door'
+          - 'binary_sensor.front_door'
+          - 'binary_sensor.living_room_sliding_door'
+        from: 'off'
+        to: 'on'
+        id: 'door'
+      - trigger: 'state'
+        entity_id:
+          - 'binary_sensor.bedroom_1_east_window'
+          - 'binary_sensor.bedroom_1_south_window'
+          - 'binary_sensor.bedroom_2_window'
+          - 'binary_sensor.kitchen_window'
+          - 'binary_sensor.laundry_window'
+          - 'binary_sensor.office_window'
+        from: 'off'
+        to: 'on'
     conditions:
-      condition: 'state'
-      entity_id: 'alarm_control_panel.alarm'
-      state: 'armed_away'
+      - condition: 'state'
+        entity_id: 'alarm_control_panel.alarm'
+        state:
+          - 'armed_away'
+          - 'armed_home'
+          - 'armed_night'
+
+      # Windows can be opened while somebody is home.
+      - condition: 'or'
+        conditions:
+          - condition: 'trigger'
+            id: 'door'
+          - condition: 'state'
+            entity_id: 'alarm_control_panel.alarm'
+            state: 'armed_away'
     actions:
       action: 'alarm_control_panel.alarm_trigger'
       entity_id: 'alarm_control_panel.alarm'
