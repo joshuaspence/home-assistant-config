@@ -2,6 +2,9 @@
 esp8266:
   board: '${board}'
 
+  # Otherwise the relays switch off for a moment whenever the device restarts.
+  early_pin_init: false
+
 wifi:
   min_auth_mode: 'wpa2'
   power_save_mode: 'light'
