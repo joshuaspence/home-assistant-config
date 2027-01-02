@@ -19,7 +19,6 @@ ethernet:
   power_pin:
     number: 'GPIO12'
     ignore_strapping_warning: true
-wifi: !remove
 
 script:
   - id: 'firmware_update_mode'
