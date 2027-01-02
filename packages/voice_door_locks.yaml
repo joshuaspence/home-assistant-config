@@ -1,0 +1,52 @@
+---
+automation:
+  - id: '0d8a3f0e-5c55-4d0b-9a40-6f0c5a3a7d21'
+    alias: 'Are the Doors Locked'
+    triggers:
+      trigger: 'conversation'
+
+      # `{...}` stands for any words, so that every question with 'locked' or 'unlocked' gets the real
+      # states. The built-in assistant can't see the locks: it answers 'Yes', 'Not any' or '0' to a
+      # question that isn't matched here.
+      command:
+        - '{question} (locked|unlocked)'
+        - '{question} (locked|unlocked) {rest}'
+        - '(are|is) {what} lock[s] (open|closed)'
+    actions:
+      set_conversation_response: >-
+        {% set front = states('lock.front_door') %}
+        {% set back = states('lock.back_door') %}
+        {% if front == back %}
+          The front and back door are both {{ front }}.
+        {% else %}
+          The front door is {{ front }} and the back door is {{ back }}.
+        {% endif %}
+  - id: '5b0d5b0a-6d0a-4c55-8a53-1f6b6f1b7c11'
+    alias: 'Lock the Doors'
+    triggers:
+      - trigger: 'conversation'
+        id: 'all'
+        command:
+          - 'lock [all] [the|my] (doors|locks|house)'
+          - 'lock (up [the house]|both doors|everything|[the] front and back door)'
+      - trigger: 'conversation'
+        id: 'front_door'
+        command: 'lock [the] front door'
+      - trigger: 'conversation'
+        id: 'back_door'
+        command: 'lock [the] back door'
+    actions:
+      - variables:
+          locks: '{{ (trigger.id == "all") | iif(["lock.back_door", "lock.front_door"], ["lock." ~ trigger.id]) }}'
+
+          # Home Assistant skips a lock that is offline without an error.
+          offline: '{{ locks | reject("has_value") | list }}'
+      - action: 'lock.lock'
+        target:
+          entity_id: '{{ locks }}'
+      - set_conversation_response: >-
+          {% if offline %}
+            I can't reach the {{ offline | join(' or the ') | replace('lock.', '') | replace('_', ' ') }}. Please check by hand.
+          {% else %}
+            Locking.
+          {% endif %}
