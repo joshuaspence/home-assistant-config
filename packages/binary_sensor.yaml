@@ -73,6 +73,7 @@ binary_sensor:
     entities:
       - 'binary_sensor.back_yard_occupancy'
       - 'binary_sensor.east_side_yard_occupancy'
+      - 'binary_sensor.front_patio_occupancy'
       - 'binary_sensor.front_yard_occupancy'
       - 'binary_sensor.south_side_yard_occupancy'
   - platform: 'group'
@@ -89,4 +90,5 @@ binary_sensor:
       - 'binary_sensor.laundry_occupancy'
       - 'binary_sensor.living_room_occupancy'
       - 'binary_sensor.office_occupancy'
+      - 'binary_sensor.stairway_occupancy'
       - 'binary_sensor.toilet_occupancy'
