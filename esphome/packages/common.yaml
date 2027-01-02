@@ -21,7 +21,7 @@ network: {}
 
 ota:
   platform: 'esphome'
-  password: !secret 'ota.password'
+  encryption: {}
 
 time:
   - platform: 'homeassistant'
