@@ -17,6 +17,8 @@ packages:
     file: 'packages/ade7953.yaml'
     vars:
       irq_pin: 'GPIO19'
+      output_a: '1'
+      output_b: '2'
   i2c: !include
     file: 'packages/i2c.yaml'
     vars:
