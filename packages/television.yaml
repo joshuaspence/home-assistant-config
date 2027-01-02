@@ -3,12 +3,20 @@ automation:
   - id: '116e3a13-2dfa-4199-9fcb-982d1f6708da'
     alias: 'Living Room TV Sleep'
     triggers:
+      # The universal media player is never `idle`: its Android TV Remote child is
+      # `on` for as long as the TV is on. Look for the home screen instead, and act
+      # before the TV starts its own screensaver (after 10 minutes).
       trigger: 'state'
-      entity_id: 'media_player.living_room_tv'
+      entity_id: 'media_player.living_room_tv_androidtv'
+      attribute: 'app_id'
       to:
-        - 'idle'
-        - 'standby'
-      for: 600
+        - 'com.google.android.apps.tv.launcherx'
+        - 'com.google.android.tvlauncher'
+      for: 540
+    conditions:
+      condition: 'state'
+      entity_id: 'media_player.living_room_tv'
+      state: 'on'
     actions:
       action: 'media_player.turn_off'
       entity_id: 'media_player.living_room_tv'
